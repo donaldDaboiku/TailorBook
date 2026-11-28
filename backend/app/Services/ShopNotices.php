@@ -93,7 +93,7 @@ class ShopNotices
                 if ($access === 'trial') {
                     $day3Until = now()->addDays(max(0, $trialDays - 3))->toDateString();
                     $day4Until = now()->addDays(max(0, $trialDays - 4))->toDateString();
-                    $day6Until = now()->addDays(1)->toDateString();
+                    $day6Until = now()->addDays(max(0, $trialDays - 6))->toDateString();
 
                     if (EmailAutomation::isEnabled('trial_day3') && $until === $day3Until) {
                         $sent += $this->once(

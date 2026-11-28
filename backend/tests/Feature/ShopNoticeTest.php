@@ -51,6 +51,22 @@ class ShopNoticeTest extends TestCase
         Mail::assertNotSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('paid-now@example.com'));
     }
 
+    public function test_trial_day_six_uses_trial_length_not_hardcoded_tomorrow(): void
+    {
+        Mail::fake();
+        config(['services.paystack.trial_days' => 14]);
+
+        // Day 6 of a 14-day trial ⇒ 8 days remaining.
+        $this->shop('day6@example.com', SubscriptionStatus::Free, now()->addDays(8)->toDateString());
+        // One day left is not day 6 when the trial is 14 days.
+        $this->shop('tomorrow@example.com', SubscriptionStatus::Free, now()->addDays(1)->toDateString());
+
+        $this->artisan('shops:notify')->assertSuccessful();
+
+        Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('day6@example.com') && $mail->subjectLine === 'Your free trial ends tomorrow');
+        Mail::assertNotSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('tomorrow@example.com') && $mail->subjectLine === 'Your free trial ends tomorrow');
+    }
+
     public function test_a_renewal_payment_sends_a_renewal_email(): void
     {
         Mail::fake();

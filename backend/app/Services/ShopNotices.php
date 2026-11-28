@@ -91,6 +91,56 @@ class ShopNotices
         return $sent;
     }
 
+    /**
+     * Email every active registered shop about the Scan slip feature (once).
+     */
+    public function announceScanSlip(): int
+    {
+        $sent = 0;
+        $campaignDay = '2026-11-28';
+        $app = $this->appUrl();
+
+        User::query()
+            ->where('role', UserRole::Tailor)
+            ->whereNull('suspended_at')
+            ->where('is_demo_account', false)
+            ->with('business')
+            ->orderBy('id')
+            ->each(function (User $user) use (&$sent, $campaignDay, $app): void {
+                $shop = $this->shopName($user);
+                $body = "Hi {$user->name},\n\n"
+                    ."Good news for {$shop}: TailorMate can now read a handwritten measurement slip from a photo.\n\n"
+                    ."What it does\n"
+                    ."- Reads name, mobile number, style, note, and measurements\n"
+                    ."- Lets you check and correct the fields\n"
+                    ."- Saves the client and a new measurement set (it does not create a job)\n\n"
+                    ."How to use it\n"
+                    ."1. Open TailorMate on your phone and sign in.\n"
+                    ."2. Tap Clients.\n"
+                    ."3. Tap Scan slip.\n"
+                    ."4. Take a clear photo of the slip (or choose one from your gallery).\n"
+                    ."5. Tap Read slip and wait while it reads the page (you need internet for this step).\n"
+                    ."6. Check the name, phone, and measurements. Fix anything that looks wrong.\n"
+                    ."7. Tap Save client & measurements.\n\n"
+                    ."Tips for a clear photo\n"
+                    ."- Bright light, flat paper, no blur\n"
+                    ."- Keep the whole slip in the frame\n"
+                    ."- Always review before you save — handwriting can be misread\n\n"
+                    ."Open the app: {$app}\n\n"
+                    ."TailorMate by GITSYSTEM";
+
+                $sent += $this->once(
+                    $user,
+                    'feature_scan_slip',
+                    $campaignDay,
+                    'New on TailorMate: Scan a measurement slip',
+                    $body,
+                );
+            });
+
+        return $sent;
+    }
+
     private function once(User $user, string $kind, string $until, string $subject, string $body): int
     {
         $row = ShopNotice::query()->firstOrCreate([

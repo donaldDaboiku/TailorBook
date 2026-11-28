@@ -47,7 +47,14 @@ class User extends Authenticatable implements CanResetPasswordContract
             'subscribed_until' => 'date',
             'is_demo_account' => 'boolean',
             'privacy_accepted_at' => 'datetime',
+            'marketing_consent_at' => 'datetime',
+            'marketing_unsubscribed_at' => 'datetime',
         ];
+    }
+
+    public function allowsMarketingEmail(): bool
+    {
+        return $this->marketing_consent_at !== null && $this->marketing_unsubscribed_at === null;
     }
 
     public function business(): HasOne

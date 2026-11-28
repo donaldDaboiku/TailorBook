@@ -20,6 +20,7 @@ import {
   listAdminReferrals,
   updateAdminShopState,
   updateAdminShopSubscription,
+  updateShopMarketingConsent,
   type AdminAction,
   type AdminCatalogueOffer,
   type AdminPayment,
@@ -37,6 +38,7 @@ import {
   type SubscriptionStatus,
 } from '../api'
 import { useAuth } from '../auth'
+import AdminEmailPage from './AdminEmailPage'
 import AdminReferralsPage from './AdminReferralsPage'
 
 function AdminDesk({
@@ -44,9 +46,9 @@ function AdminDesk({
   pending,
   onChange,
 }: {
-  desk: 'shops' | 'referrals'
+  desk: 'shops' | 'referrals' | 'email'
   pending: number
-  onChange: (next: 'shops' | 'referrals') => void
+  onChange: (next: 'shops' | 'referrals' | 'email') => void
 }) {
   return (
     <nav className="admin-nav" aria-label="Admin pages">
@@ -63,6 +65,13 @@ function AdminDesk({
         onClick={() => onChange('referrals')}
       >
         Referrals{pending > 0 ? ` · ${pending}` : ''}
+      </button>
+      <button
+        type="button"
+        aria-pressed={desk === 'email'}
+        onClick={() => onChange('email')}
+      >
+        Email
       </button>
     </nav>
   )
@@ -100,7 +109,7 @@ export default function AdminShopsPage() {
   const [overview, setOverview] = useState<AdminReferralOverview | null>(null)
   const [activities, setActivities] = useState<AdminReferralActivity[]>([])
   const [salespersonName, setSalespersonName] = useState('')
-  const [desk, setDesk] = useState<'shops' | 'referrals'>('shops')
+  const [desk, setDesk] = useState<'shops' | 'referrals' | 'email'>('shops')
 
   const places = useMemo(() => {
     const counts = new Map<string, number>()
@@ -251,6 +260,20 @@ export default function AdminShopsPage() {
         ? await unsuspendAdminShop(shop.id)
         : await suspendAdminShop(shop.id)
       replaceShop(updated)
+    } catch (err) {
+      setError(firstError(err))
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  async function onToggleMarketing(shop: AdminShop) {
+    const next = !shop.marketing_consent
+    setActionId(shop.id)
+    setError('')
+    try {
+      await updateShopMarketingConsent(shop.id, next)
+      replaceShop({ ...shop, marketing_consent: next })
     } catch (err) {
       setError(firstError(err))
     } finally {
@@ -491,6 +514,15 @@ export default function AdminShopsPage() {
           onRejectShop={(id) => void onRejectShop(id)}
           onToggleSalesperson={(id, active) => void onToggleSalesperson(id, active)}
         />
+      </>
+    )
+  }
+
+  if (desk === 'email') {
+    return (
+      <>
+        <AdminDesk desk={desk} pending={pendingRewards} onChange={setDesk} />
+        <AdminEmailPage />
       </>
     )
   }
@@ -854,6 +886,7 @@ export default function AdminShopsPage() {
           onResetPassword={(password, confirmation, reason) =>
             void onResetPassword(selectedShop, password, confirmation, reason)
           }
+          onToggleMarketing={() => void onToggleMarketing(selectedShop)}
         />
       )}
     </>
@@ -869,6 +902,7 @@ function ShopModal({
   onSaveState,
   onSaveSubscription,
   onResetPassword,
+  onToggleMarketing,
 }: {
   shop: AdminShop
   busy: boolean
@@ -878,6 +912,7 @@ function ShopModal({
   onSaveState: (state: string) => Promise<void>
   onSaveSubscription: (status: SubscriptionStatus, until: string) => void
   onResetPassword: (password: string, confirmation: string, reason: string) => void
+  onToggleMarketing: () => void
 }) {
   const [status, setStatus] = useState<SubscriptionStatus>(
     shop.subscription_status === 'subscribed' ? 'subscribed' : 'free',
@@ -1158,6 +1193,15 @@ function ShopModal({
             {busy ? 'Saving…' : 'Set new password'}
           </button>
         </form>
+
+        <button
+          type="button"
+          className="secondary"
+          onClick={onToggleMarketing}
+          disabled={busy}
+        >
+          {shop.marketing_consent ? 'Revoke marketing consent' : 'Grant marketing consent'}
+        </button>
 
         <button
           type="button"

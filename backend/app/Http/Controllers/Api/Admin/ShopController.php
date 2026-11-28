@@ -295,6 +295,7 @@ class ShopController extends Controller
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'suspended' => $user->isSuspended(),
             'suspended_at' => $user->suspended_at?->toIso8601String(),
+            'marketing_consent' => $user->allowsMarketingEmail(),
             'subscription_status' => $user->subscription_status?->value ?? 'free',
             'subscription_access' => $user->subscriptionAccessStatus(),
             'subscribed_until' => $user->subscribed_until?->toDateString(),

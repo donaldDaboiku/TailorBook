@@ -31,10 +31,24 @@ class ShopNoticeTest extends TestCase
 
         Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('ending@example.com') && $mail->subjectLine === 'Your TailorMate trial ends soon');
         Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('ended@example.com') && $mail->subjectLine === 'Your TailorMate trial has ended');
+        Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('ended@example.com') && $mail->subjectLine === 'Continue using TailorMate');
         Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('renew@example.com') && $mail->subjectLine === 'Your TailorMate plan ends soon');
         Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('lapsed@example.com') && $mail->subjectLine === 'Your TailorMate plan has ended');
         Mail::assertNotSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('free@example.com'));
-        Mail::assertSentCount(4);
+        Mail::assertSentCount(5);
+    }
+
+    public function test_subscribed_shops_do_not_get_trial_conversion_mail(): void
+    {
+        Mail::fake();
+
+        $this->shop('paid-now@example.com', SubscriptionStatus::Subscribed, now()->addDays(20)->toDateString());
+        $this->shop('was-trial@example.com', SubscriptionStatus::Free, now()->subDay()->toDateString());
+
+        $this->artisan('shops:notify')->assertSuccessful();
+
+        Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('was-trial@example.com'));
+        Mail::assertNotSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $mail->hasTo('paid-now@example.com'));
     }
 
     public function test_a_renewal_payment_sends_a_renewal_email(): void

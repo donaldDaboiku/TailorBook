@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\EmailController as AdminEmailController;
 use App\Http\Controllers\Api\Admin\FeedbackController as AdminFeedbackController;
 use App\Http\Controllers\Api\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\Admin\ReferralController as AdminReferralController;
@@ -37,6 +38,17 @@ Route::get('/health', function () {
             Artisan::call('shops:notify');
         } catch (Throwable $exception) {
             Log::warning('Shop notices could not be sent.', [
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    // ponytail: short batch only — shared hosting has no Supervisor worker.
+    if (Cache::add('email-campaigns:'.now()->format('Y-m-d-H-i'), true, now()->addMinutes(2))) {
+        try {
+            Artisan::call('emails:process', ['--batch' => 40]);
+        } catch (Throwable $exception) {
+            Log::warning('Email campaigns could not be processed.', [
                 'error' => $exception->getMessage(),
             ]);
         }
@@ -150,5 +162,21 @@ Route::middleware(['auth:sanctum', 'active', 'demo.readonly'])->group(function (
         Route::get('/feedback', [AdminFeedbackController::class, 'index']);
         Route::get('/reviews', [AdminReviewController::class, 'index']);
         Route::put('/reviews/{shopReview}', [AdminReviewController::class, 'update']);
+
+        Route::get('/email/dashboard', [AdminEmailController::class, 'dashboard']);
+        Route::get('/email/segments', [AdminEmailController::class, 'segments']);
+        Route::get('/email/automations', [AdminEmailController::class, 'automations']);
+        Route::put('/email/automations/{kind}', [AdminEmailController::class, 'updateAutomation']);
+        Route::get('/email/templates', [AdminEmailController::class, 'templates']);
+        Route::put('/email/templates/{template}', [AdminEmailController::class, 'updateTemplate']);
+        Route::post('/email/templates/{template}/test', [AdminEmailController::class, 'testTemplate'])
+            ->middleware('throttle:10,1');
+        Route::get('/email/campaigns', [AdminEmailController::class, 'campaigns']);
+        Route::post('/email/campaigns', [AdminEmailController::class, 'storeCampaign']);
+        Route::post('/email/campaigns/{campaign}/confirm', [AdminEmailController::class, 'confirmCampaign'])
+            ->middleware('throttle:10,1');
+        Route::post('/email/campaigns/{campaign}/cancel', [AdminEmailController::class, 'cancelCampaign']);
+        Route::get('/email/logs', [AdminEmailController::class, 'logs']);
+        Route::put('/email/shops/{user}/consent', [AdminEmailController::class, 'updateConsent']);
     });
 });

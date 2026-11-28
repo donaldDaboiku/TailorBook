@@ -117,6 +117,7 @@ export type AdminShop = {
   last_login_at: string | null
   suspended: boolean
   suspended_at: string | null
+  marketing_consent?: boolean
   subscription_status: SubscriptionStatus
   subscription_access: SubscriptionAccess
   subscribed_until: string | null
@@ -911,6 +912,192 @@ export async function updateAdminShopSubscription(
   )
 
   return data.data
+}
+
+export type EmailSegment = {
+  key: string
+  label: string
+  description: string
+  count: number
+}
+
+export type EmailAutomation = {
+  kind: string
+  name: string
+  description: string | null
+  enabled: boolean
+  offset_days: number
+}
+
+export type EmailTemplate = {
+  id: number
+  slug: string
+  name: string
+  subject: string
+  body_text: string
+  is_active: boolean
+}
+
+export type EmailCampaign = {
+  id: number
+  name: string
+  subject: string
+  body_text: string
+  segment: string
+  category: 'marketing' | 'transactional'
+  status: string
+  recipient_count: number
+  sent_count: number
+  failed_count: number
+  confirmed_at: string | null
+  started_at: string | null
+  finished_at: string | null
+  created_at: string
+}
+
+export type EmailLogRow = {
+  id: number
+  user_id: number | null
+  email: string
+  subject: string
+  category: string
+  campaign_id: number | null
+  automation_kind: string | null
+  status: string
+  error: string | null
+  sent_at: string | null
+  created_at: string
+}
+
+export type EmailDashboard = {
+  sent_today: number
+  failed_today: number
+  campaigns_queued: number
+  automations_enabled: number
+  automations_total: number
+  templates: number
+  marketing_consent: number
+  segments: Record<string, number>
+  variables: string[]
+  mailer: string
+  from: { address: string; name: string }
+}
+
+export async function fetchEmailDashboard(): Promise<EmailDashboard> {
+  const data = await apiJson<{ data: EmailDashboard }>('/api/admin/email/dashboard')
+  return data.data
+}
+
+export async function listEmailSegments(): Promise<EmailSegment[]> {
+  const data = await apiJson<{ data: EmailSegment[] }>('/api/admin/email/segments')
+  return Array.isArray(data.data) ? data.data : []
+}
+
+export async function listEmailAutomations(): Promise<EmailAutomation[]> {
+  const data = await apiJson<{ data: EmailAutomation[] }>('/api/admin/email/automations')
+  return Array.isArray(data.data) ? data.data : []
+}
+
+export async function updateEmailAutomation(
+  kind: string,
+  payload: { enabled?: boolean; offset_days?: number },
+): Promise<EmailAutomation> {
+  const data = await apiJson<{ data: EmailAutomation }>(
+    `/api/admin/email/automations/${encodeURIComponent(kind)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  )
+  return data.data
+}
+
+export async function listEmailTemplates(): Promise<{
+  templates: EmailTemplate[]
+  variables: string[]
+}> {
+  const data = await apiJson<{ data: EmailTemplate[]; variables?: string[] }>(
+    '/api/admin/email/templates',
+  )
+  return {
+    templates: Array.isArray(data.data) ? data.data : [],
+    variables: Array.isArray(data.variables) ? data.variables : [],
+  }
+}
+
+export async function updateEmailTemplate(
+  id: number,
+  payload: Partial<Pick<EmailTemplate, 'name' | 'subject' | 'body_text' | 'is_active'>>,
+): Promise<EmailTemplate> {
+  const data = await apiJson<{ data: EmailTemplate }>(`/api/admin/email/templates/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+  return data.data
+}
+
+export async function testEmailTemplate(id: number, email: string): Promise<void> {
+  await apiJson(`/api/admin/email/templates/${id}/test`, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export async function listEmailCampaigns(): Promise<EmailCampaign[]> {
+  const data = await apiJson<{ data: EmailCampaign[] }>('/api/admin/email/campaigns')
+  return Array.isArray(data.data) ? data.data : []
+}
+
+export async function createEmailCampaign(payload: {
+  name: string
+  subject: string
+  body_text: string
+  segment: string
+  category: 'marketing' | 'transactional'
+}): Promise<EmailCampaign> {
+  const data = await apiJson<{ data: EmailCampaign }>('/api/admin/email/campaigns', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return data.data
+}
+
+export async function confirmEmailCampaign(id: number): Promise<EmailCampaign> {
+  const data = await apiJson<{ data: EmailCampaign }>(
+    `/api/admin/email/campaigns/${id}/confirm`,
+    { method: 'POST' },
+  )
+  return data.data
+}
+
+export async function cancelEmailCampaign(id: number): Promise<EmailCampaign> {
+  const data = await apiJson<{ data: EmailCampaign }>(
+    `/api/admin/email/campaigns/${id}/cancel`,
+    { method: 'POST' },
+  )
+  return data.data
+}
+
+export async function listEmailLogs(params: {
+  status?: string
+  category?: string
+} = {}): Promise<EmailLogRow[]> {
+  const query = new URLSearchParams()
+  if (params.status) query.set('status', params.status)
+  if (params.category) query.set('category', params.category)
+  const suffix = query.toString() ? `?${query}` : ''
+  const data = await apiJson<{ data: EmailLogRow[] }>(`/api/admin/email/logs${suffix}`)
+  return Array.isArray(data.data) ? data.data : []
+}
+
+export async function updateShopMarketingConsent(
+  userId: number,
+  consent: boolean,
+): Promise<void> {
+  await apiJson(`/api/admin/email/shops/${userId}/consent`, {
+    method: 'PUT',
+    body: JSON.stringify({ consent }),
+  })
 }
 
 export async function updateProfile(payload: {

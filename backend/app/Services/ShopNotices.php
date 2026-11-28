@@ -116,12 +116,20 @@ class ShopNotices
                     }
 
                     if (EmailAutomation::isEnabled('trial_day6') && $until === $day6Until) {
+                        $daysLeft = max(0, $trialDays - 6);
+                        $when = $daysLeft === 1
+                            ? 'tomorrow'
+                            : "on {$until} ({$daysLeft} days left)";
+                        $subject = $daysLeft === 1
+                            ? 'Your free trial ends tomorrow'
+                            : 'Your free trial ends soon';
+
                         $sent += $this->once(
                             $user,
                             'trial_day6',
                             $until,
-                            'Your free trial ends tomorrow',
-                            "Hi {$user->name},\n\nThe free trial for {$shop} ends on {$until}. Subscribe in the app before that day to keep the shop open.\n\nOpen the app: {$app}",
+                            $subject,
+                            "Hi {$user->name},\n\nThe free trial for {$shop} ends {$when}. Subscribe in the app before that day to keep the shop open.\n\nOpen the app: {$app}",
                         );
                     }
 

@@ -64,8 +64,8 @@ class EmailCentreBootstrap
             ],
             [
                 'kind' => 'trial_day6',
-                'name' => 'Trial ends tomorrow',
-                'description' => 'Reminder one day before trial ends.',
+                'name' => 'Trial day 6 reminder',
+                'description' => 'Sent on day 6 of the trial. Says “tomorrow” only when one day remains.',
                 'enabled' => true,
                 'offset_days' => 6,
             ],
@@ -183,8 +183,8 @@ class EmailCentreBootstrap
             ],
             [
                 'slug' => 'trial_tomorrow',
-                'name' => 'Your free trial ends tomorrow',
-                'subject' => 'Your free trial ends tomorrow',
+                'name' => 'Your free trial ends soon (day 6)',
+                'subject' => 'Your free trial ends soon',
                 'body_text' => "Hi {{customer_name}},\n\nThe free trial for {{business_name}} ends on {{trial_end_date}}. Subscribe in the app to keep the shop open.\n\nOpen the app: {$app}",
             ],
             [

@@ -14,10 +14,13 @@ use App\Services\EmailCampaignDispatcher;
 use App\Services\EmailCentreBootstrap;
 use App\Services\EmailSegments;
 use App\Services\EmailTemplateRenderer;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class EmailController extends Controller
 {
@@ -30,66 +33,72 @@ class EmailController extends Controller
 
     public function dashboard(): JsonResponse
     {
-        $this->bootstrap->seedDefaults();
+        return $this->withEmailSchema(function () {
+            $this->bootstrap->seedDefaults();
 
-        $catalogue = $this->segments->catalogue();
-        $segmentCounts = [];
+            $catalogue = $this->segments->catalogue();
+            $segmentCounts = [];
 
-        foreach (array_keys($catalogue) as $key) {
-            $segmentCounts[$key] = $this->segments->count($key);
-        }
+            foreach (array_keys($catalogue) as $key) {
+                $segmentCounts[$key] = $this->segments->count($key);
+            }
 
-        return response()->json([
-            'data' => [
-                'sent_today' => EmailLog::query()
-                    ->where('status', 'sent')
-                    ->whereDate('sent_at', now()->toDateString())
-                    ->count(),
-                'failed_today' => EmailLog::query()
-                    ->where('status', 'failed')
-                    ->whereDate('sent_at', now()->toDateString())
-                    ->count(),
-                'campaigns_queued' => EmailCampaign::query()
-                    ->whereIn('status', ['queued', 'sending'])
-                    ->count(),
-                'automations_enabled' => EmailAutomation::query()->where('enabled', true)->count(),
-                'automations_total' => EmailAutomation::query()->count(),
-                'templates' => EmailTemplate::query()->where('is_active', true)->count(),
-                'marketing_consent' => $segmentCounts['marketing_consent'] ?? 0,
-                'segments' => $segmentCounts,
-                'variables' => $this->renderer->approvedVariables(),
-                'mailer' => config('mail.default'),
-                'from' => [
-                    'address' => config('mail.from.address'),
-                    'name' => config('mail.from.name'),
+            return response()->json([
+                'data' => [
+                    'sent_today' => EmailLog::query()
+                        ->where('status', 'sent')
+                        ->whereDate('sent_at', now()->toDateString())
+                        ->count(),
+                    'failed_today' => EmailLog::query()
+                        ->where('status', 'failed')
+                        ->whereDate('sent_at', now()->toDateString())
+                        ->count(),
+                    'campaigns_queued' => EmailCampaign::query()
+                        ->whereIn('status', ['queued', 'sending'])
+                        ->count(),
+                    'automations_enabled' => EmailAutomation::query()->where('enabled', true)->count(),
+                    'automations_total' => EmailAutomation::query()->count(),
+                    'templates' => EmailTemplate::query()->where('is_active', true)->count(),
+                    'marketing_consent' => $segmentCounts['marketing_consent'] ?? 0,
+                    'segments' => $segmentCounts,
+                    'variables' => $this->renderer->approvedVariables(),
+                    'mailer' => config('mail.default'),
+                    'from' => [
+                        'address' => config('mail.from.address'),
+                        'name' => config('mail.from.name'),
+                    ],
                 ],
-            ],
-        ]);
+            ]);
+        });
     }
 
     public function segments(): JsonResponse
     {
-        $rows = [];
+        return $this->withEmailSchema(function () {
+            $rows = [];
 
-        foreach ($this->segments->catalogue() as $key => $meta) {
-            $rows[] = [
-                'key' => $key,
-                'label' => $meta['label'],
-                'description' => $meta['description'],
-                'count' => $this->segments->count($key),
-            ];
-        }
+            foreach ($this->segments->catalogue() as $key => $meta) {
+                $rows[] = [
+                    'key' => $key,
+                    'label' => $meta['label'],
+                    'description' => $meta['description'],
+                    'count' => $this->segments->count($key),
+                ];
+            }
 
-        return response()->json(['data' => $rows]);
+            return response()->json(['data' => $rows]);
+        });
     }
 
     public function automations(): JsonResponse
     {
-        $this->bootstrap->seedDefaults();
+        return $this->withEmailSchema(function () {
+            $this->bootstrap->seedDefaults();
 
-        return response()->json([
-            'data' => EmailAutomation::query()->orderBy('name')->get(),
-        ]);
+            return response()->json([
+                'data' => EmailAutomation::query()->orderBy('name')->get(),
+            ]);
+        });
     }
 
     public function updateAutomation(Request $request, string $kind): JsonResponse
@@ -108,12 +117,14 @@ class EmailController extends Controller
 
     public function templates(): JsonResponse
     {
-        $this->bootstrap->seedDefaults();
+        return $this->withEmailSchema(function () {
+            $this->bootstrap->seedDefaults();
 
-        return response()->json([
-            'data' => EmailTemplate::query()->orderBy('name')->get(),
-            'variables' => $this->renderer->approvedVariables(),
-        ]);
+            return response()->json([
+                'data' => EmailTemplate::query()->orderBy('name')->get(),
+                'variables' => $this->renderer->approvedVariables(),
+            ]);
+        });
     }
 
     public function updateTemplate(Request $request, EmailTemplate $template): JsonResponse
@@ -158,12 +169,14 @@ class EmailController extends Controller
 
     public function campaigns(): JsonResponse
     {
-        return response()->json([
-            'data' => EmailCampaign::query()
-                ->orderByDesc('id')
-                ->limit(50)
-                ->get(),
-        ]);
+        return $this->withEmailSchema(function () {
+            return response()->json([
+                'data' => EmailCampaign::query()
+                    ->orderByDesc('id')
+                    ->limit(50)
+                    ->get(),
+            ]);
+        });
     }
 
     public function storeCampaign(Request $request): JsonResponse
@@ -211,24 +224,30 @@ class EmailController extends Controller
 
     public function logs(Request $request): JsonResponse
     {
-        $query = EmailLog::query()->orderByDesc('id');
+        return $this->withEmailSchema(function () use ($request) {
+            $query = EmailLog::query()->orderByDesc('id');
 
-        if ($request->filled('status')) {
-            $query->where('status', (string) $request->query('status'));
-        }
+            if ($request->filled('status')) {
+                $query->where('status', (string) $request->query('status'));
+            }
 
-        if ($request->filled('category')) {
-            $query->where('category', (string) $request->query('category'));
-        }
+            if ($request->filled('category')) {
+                $query->where('category', (string) $request->query('category'));
+            }
 
-        return response()->json([
-            'data' => $query->limit(100)->get(),
-        ]);
+            return response()->json([
+                'data' => $query->limit(100)->get(),
+            ]);
+        });
     }
 
     public function updateConsent(Request $request, User $user): JsonResponse
     {
         abort_unless($user->role === UserRole::Tailor, 404);
+
+        if (! Schema::hasColumn('users', 'marketing_consent_at')) {
+            return $this->missingSchemaResponse();
+        }
 
         $data = $request->validate([
             'consent' => ['required', 'boolean'],
@@ -253,5 +272,36 @@ class EmailController extends Controller
                 'allows_marketing' => $user->allowsMarketingEmail(),
             ],
         ]);
+    }
+
+    /**
+     * @param  callable(): JsonResponse  $callback
+     */
+    private function withEmailSchema(callable $callback): JsonResponse
+    {
+        if (! Schema::hasTable('email_logs')
+            || ! Schema::hasTable('email_campaigns')
+            || ! Schema::hasTable('email_automations')
+            || ! Schema::hasTable('email_templates')
+            || ! Schema::hasColumn('users', 'marketing_consent_at')) {
+            return $this->missingSchemaResponse();
+        }
+
+        try {
+            return $callback();
+        } catch (QueryException $exception) {
+            return $this->missingSchemaResponse($exception);
+        }
+    }
+
+    private function missingSchemaResponse(?Throwable $exception = null): JsonResponse
+    {
+        if ($exception !== null) {
+            report($exception);
+        }
+
+        return response()->json([
+            'message' => 'Email Centre database tables are missing. On the server run: php artisan migrate --force',
+        ], 503);
     }
 }

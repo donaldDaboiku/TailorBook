@@ -91,17 +91,18 @@ export default function MeasurementFormPage({
 
     load()
 
-    const retry = () => {
+    // Same function reference for add + remove (cleanup closes over this run).
+    function onOnline() {
       if (cancelled) {
         return
       }
       load()
     }
-    window.addEventListener('online', retry)
+    window.addEventListener('online', onOnline)
 
     return () => {
       cancelled = true
-      window.removeEventListener('online', retry)
+      window.removeEventListener('online', onOnline)
     }
   }, [customer.gender, seed])
 

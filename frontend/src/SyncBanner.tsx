@@ -54,8 +54,8 @@ export default function SyncBanner() {
   const { t } = useI18n()
   const { items } = useOutbox()
   const [open, setOpen] = useState(false)
-  const [online, setOnline] = useState(linkOnline)
-  const [radioOn, setRadioOn] = useState(browserOnline)
+  const [online, setOnline] = useState(() => linkOnline())
+  const [radioOn, setRadioOn] = useState(() => browserOnline())
 
   useEffect(() => {
     const update = () => {

@@ -139,10 +139,20 @@ class CustomerController extends Controller
 
     private function customerRecord(Request $request, string $customer): Customer
     {
-        return Customer::withTrashed()
+        $record = Customer::withTrashed()
             ->where('business_id', $this->business($request)->id)
-            ->whereKey($customer)
-            ->firstOrFail();
+            ->where(function ($query) use ($customer): void {
+                $query->whereKey($customer)->orWhere('client_uuid', $customer);
+            })
+            ->first();
+
+        abort_if(
+            $record === null,
+            404,
+            'Client not found. Tap Sync now, then try again.',
+        );
+
+        return $record;
     }
 
     private function business(Request $request): Business

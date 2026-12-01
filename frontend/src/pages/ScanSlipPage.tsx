@@ -15,7 +15,7 @@ import {
 } from '../api'
 import { useAuth } from '../auth'
 import { translatedFieldLabel, translatedTemplateName, useI18n } from '../i18n'
-import { linkOnline } from '../outbox'
+import { browserOnline } from '../outbox'
 
 export default function ScanSlipPage({
   onCancel,
@@ -100,7 +100,7 @@ export default function ScanSlipPage({
   async function onRead() {
     setError('')
 
-    if (!linkOnline()) {
+    if (!browserOnline()) {
       setError('Connect to the internet to scan a slip.')
       return
     }

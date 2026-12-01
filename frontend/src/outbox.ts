@@ -38,12 +38,17 @@ function notify(): void {
 
 let reachable = true
 
-export function linkOnline(): boolean {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return false
-  }
+/** True unless the browser itself reports offline (no radio / airplane). */
+export function browserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false
+}
 
-  return reachable
+/**
+ * Banner / soft status: browser online and last server reach succeeded.
+ * Do not use this to refuse retries — sticky false positives on mobile 4G are common.
+ */
+export function linkOnline(): boolean {
+  return browserOnline() && reachable
 }
 
 export function noteReached(ok: boolean): void {
@@ -163,7 +168,9 @@ export async function retryAttention(): Promise<void> {
 }
 
 export async function syncNow(): Promise<void> {
-  if (outboxReadOnly || syncing || !linkOnline()) {
+  // Only skip when the browser says there is no network. A sticky "unreachable"
+  // flag must not block Sync now — probe/fetch will clear it on success.
+  if (outboxReadOnly || syncing || !browserOnline()) {
     return
   }
 
@@ -397,7 +404,7 @@ export function watchConnection(): void {
     notify()
   })
   window.setInterval(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!browserOnline()) {
       if (reachable) {
         reachable = false
         notify()
@@ -405,8 +412,11 @@ export function watchConnection(): void {
       return
     }
 
+    // Recover from sticky unreachable, and keep the outbox moving.
     if (!reachable) {
       void probe()
+    } else {
+      void syncNow()
     }
   }, 4000)
   void syncNow()

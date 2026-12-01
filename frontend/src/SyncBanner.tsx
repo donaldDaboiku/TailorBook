@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from './i18n'
 import {
+  browserOnline,
   linkOnline,
   listOutbox,
   retryAttention,
@@ -54,9 +55,13 @@ export default function SyncBanner() {
   const { items } = useOutbox()
   const [open, setOpen] = useState(false)
   const [online, setOnline] = useState(linkOnline)
+  const [radioOn, setRadioOn] = useState(browserOnline)
 
   useEffect(() => {
-    const update = () => setOnline(linkOnline())
+    const update = () => {
+      setOnline(linkOnline())
+      setRadioOn(browserOnline())
+    }
     update()
     const unsubscribe = subscribeOutbox(update)
     window.addEventListener('online', update)
@@ -70,11 +75,15 @@ export default function SyncBanner() {
   const waiting = items.filter((item) => item.status === 'pending')
   const attention = items.filter((item) => item.status === 'attention')
 
-  let label = online ? t('sync.online') : t('sync.offline')
+  let label = online
+    ? t('sync.online')
+    : radioOn
+      ? t('sync.unreachable')
+      : t('sync.offline')
   if (waiting.length > 0) {
     label = online
       ? t('sync.waiting', { count: String(waiting.length) })
-      : `${t('sync.offline')} · ${t('sync.waiting', { count: String(waiting.length) })}`
+      : `${radioOn ? t('sync.unreachable') : t('sync.offline')} · ${t('sync.waiting', { count: String(waiting.length) })}`
   }
 
   return (

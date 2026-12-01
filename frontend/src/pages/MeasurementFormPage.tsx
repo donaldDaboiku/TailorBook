@@ -44,48 +44,64 @@ export default function MeasurementFormPage({
   useEffect(() => {
     let cancelled = false
 
-    listMeasurementTemplates(true)
-      .then((rows) => {
-        if (cancelled) {
-          return
+    function applyRows(rows: MeasurementTemplate[]) {
+      setTemplates(rows)
+      setError('')
+
+      const preferred =
+        seed?.template.slug ??
+        (customer.gender === 'male'
+          ? 'male'
+          : customer.gender === 'female'
+            ? 'female'
+            : rows[0]?.slug)
+
+      if (preferred) {
+        setTemplateSlug(preferred)
+      }
+
+      if (seed) {
+        const next: Record<string, string> = {}
+        for (const value of seed.values) {
+          next[value.key] = value.value
         }
+        setValues(next)
+        setUnit(seed.unit)
+      }
+    }
 
-        setTemplates(rows)
-
-        const preferred =
-          seed?.template.slug ??
-          (customer.gender === 'male'
-            ? 'male'
-            : customer.gender === 'female'
-              ? 'female'
-              : rows[0]?.slug)
-
-        if (preferred) {
-          setTemplateSlug(preferred)
-        }
-
-        if (seed) {
-          const next: Record<string, string> = {}
-          for (const value of seed.values) {
-            next[value.key] = value.value
+    function load() {
+      listMeasurementTemplates(true)
+        .then((rows) => {
+          if (!cancelled) {
+            applyRows(rows)
           }
-          setValues(next)
-          setUnit(seed.unit)
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(firstError(err))
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      })
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(firstError(err))
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false)
+          }
+        })
+    }
+
+    load()
+
+    const retry = () => {
+      if (cancelled) {
+        return
+      }
+      load()
+    }
+    window.addEventListener('online', retry)
 
     return () => {
       cancelled = true
+      window.removeEventListener('online', retry)
     }
   }, [customer.gender, seed])
 

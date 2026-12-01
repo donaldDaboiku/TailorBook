@@ -1,10 +1,10 @@
 import { todayDate } from './dates'
 import {
   cacheGet as readCache,
+  browserOnline,
   cachePut as writeCache,
   enqueue,
   isNetworkFailure,
-  linkOnline,
   listOutbox,
   noteReached,
   setOutboxReadOnly,
@@ -1271,7 +1271,7 @@ async function saveOrQueue<T extends { id: string }>(options: {
     return options.snapshot
   }
 
-  if (!linkOnline()) {
+  if (!browserOnline()) {
     return queue()
   }
 
@@ -1509,16 +1509,27 @@ export async function downloadCustomerRecords(id: string): Promise<void> {
 export async function listMeasurementTemplates(
   enabledOnly = false,
 ): Promise<MeasurementTemplate[]> {
+  const cacheKey = enabledOnly ? 'measurement-templates:enabled' : 'measurement-templates'
   const query = enabledOnly ? '?enabled_only=1' : ''
-  const data = await apiJson<{ data: MeasurementTemplate[] }>(
-    `/api/measurement-templates${query}`,
-  )
 
-  if (!Array.isArray(data.data)) {
-    throw new Error('bad response')
+  try {
+    const data = await apiJson<{ data: MeasurementTemplate[] }>(
+      `/api/measurement-templates${query}`,
+    )
+
+    if (!Array.isArray(data.data)) {
+      throw new Error('bad response')
+    }
+
+    await cachePut(cacheKey, data.data)
+    return data.data
+  } catch (error) {
+    const cached = await cacheGet<MeasurementTemplate[]>(cacheKey)
+    if (cached && cached.length > 0) {
+      return cached
+    }
+    throw error
   }
-
-  return data.data
 }
 
 export async function updateMeasurementTemplateFields(
@@ -1630,7 +1641,7 @@ export type SlipScanDraft = {
 }
 
 export async function scanSlipPhoto(file: File): Promise<SlipScanDraft> {
-  if (!linkOnline()) {
+  if (!browserOnline()) {
     throw new TypeError('offline')
   }
 
@@ -2535,7 +2546,9 @@ function authHeaders(json = false): HeadersInit {
 }
 
 async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!linkOnline()) {
+  // Only refuse when the browser reports no network. Do not trust a sticky
+  // "unreachable" flag — flaky mobile data often recovers on the next try.
+  if (!browserOnline()) {
     throw new TypeError('offline')
   }
 
@@ -2548,7 +2561,7 @@ async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
         ...authHeaders(Boolean(init.body)),
         ...(init.headers ?? {}),
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15000),
     })
   } catch (error) {
     if (isNetworkFailure(error)) {
@@ -2710,9 +2723,23 @@ export function firstError(error: unknown): string {
     }
   }
 
+  if (error instanceof TypeError && error.message === 'offline') {
+    return "No network right now. Check mobile data or Wi‑Fi, then try again."
+  }
+
+  if (error instanceof TypeError || (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))) {
+    return "Can't reach TailorMate. Tap Sync now or try again in a moment."
+  }
+
   if (typeof error === 'object' && error !== null && 'message' in error) {
     const message = error.message
     if (typeof message === 'string' && message.length > 0) {
+      if (message === 'offline') {
+        return "No network right now. Check mobile data or Wi‑Fi, then try again."
+      }
+      if (/No query results for model/i.test(message)) {
+        return 'Client not found. Tap Sync now, then try again.'
+      }
       return message
     }
   }

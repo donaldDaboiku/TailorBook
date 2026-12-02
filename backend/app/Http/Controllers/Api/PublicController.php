@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Mail\ShopNoticeMail;
 use App\Models\FeedbackMessage;
 use App\Models\ShopReview;
 use App\Models\User;
@@ -178,12 +179,10 @@ class PublicController extends Controller
         }
 
         try {
-            Mail::raw(
+            Mail::to($adminEmail)->send(new ShopNoticeMail(
+                "TailorMate app feedback from {$name}",
                 "App feedback for TailorMate\n\nFrom: {$name}\nReach them at: {$contact}\n\n{$body}",
-                function ($message) use ($adminEmail, $name) {
-                    $message->to($adminEmail)->subject("TailorMate app feedback from {$name}");
-                },
-            );
+            ));
         } catch (\Throwable $exception) {
             Log::warning('App feedback was saved, but the admin email failed.', [
                 'error' => $exception->getMessage(),

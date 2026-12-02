@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\SubscriptionStatus;
+use App\Mail\ShopNoticeMail;
 use App\Models\Business;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +23,8 @@ class PublicPresenceTest extends TestCase
             'services.support.whatsapp' => '08031234567',
             'services.support.instagram' => 'https://instagram.com/tailormate',
             'services.support.facebook' => 'tailormate',
+            'services.support.tiktok' => null,
+            'services.support.x' => null,
             'services.paystack.plan_amount' => 500000,
             'services.paystack.plan_days' => 30,
             'services.paystack.plan_label' => 'Monthly shop plan',
@@ -104,6 +107,12 @@ class PublicPresenceTest extends TestCase
             ->assertJsonPath('message', 'The TailorMate admin received your message.');
 
         Mail::assertSentCount(1);
+        Mail::assertSent(ShopNoticeMail::class, function (ShopNoticeMail $mail) {
+            return $mail->hasTo('admin@tailormate.test')
+                && $mail->subjectLine === 'TailorMate app feedback from Bola'
+                && str_contains($mail->bodyText, 'bola@example.com')
+                && str_contains($mail->bodyText, 'The jobs list is clear.');
+        });
 
         $this->getJson('/api/admin/feedback')->assertUnauthorized();
 

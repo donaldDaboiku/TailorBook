@@ -107,7 +107,7 @@ class EmailController extends Controller
 
         $data = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
-            'offset_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
+            'offset_days' => ['sometimes', 'integer', 'min:0', 'max:730'],
         ]);
 
         $automation->fill($data)->save();

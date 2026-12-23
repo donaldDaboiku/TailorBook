@@ -10,19 +10,19 @@ class EmailCentreBootstrap
 {
     public function seedDefaults(): void
     {
-        // Create-only: admin toggles and template edits must survive dashboard loads.
+        // Name/description follow the code; enabled/offset_days belong to the admin once created.
         foreach ($this->automations() as $row) {
-            EmailAutomation::query()->firstOrCreate(
-                ['kind' => $row['kind']],
-                [
-                    'name' => $row['name'],
-                    'description' => $row['description'],
-                    'enabled' => $row['enabled'],
-                    'offset_days' => $row['offset_days'],
-                ],
-            );
+            $automation = EmailAutomation::query()->firstOrNew(['kind' => $row['kind']]);
+            $automation->fill(['name' => $row['name'], 'description' => $row['description']]);
+
+            if (! $automation->exists) {
+                $automation->fill(['enabled' => $row['enabled'], 'offset_days' => $row['offset_days']]);
+            }
+
+            $automation->save();
         }
 
+        // Every template field is admin-editable, so defaults are create-only.
         foreach ($this->templates() as $row) {
             EmailTemplate::query()->firstOrCreate(
                 ['slug' => $row['slug']],

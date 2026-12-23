@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Mail\ShopNoticeMail;
 use App\Models\Business;
+use App\Models\EmailAutomation;
 use App\Models\EmailCampaign;
 use App\Models\EmailTemplate;
 use App\Models\User;
@@ -117,6 +118,21 @@ class EmailCentreTest extends TestCase
         $this->putJson("/api/admin/email/templates/{$template->id}", [
             'subject' => 'Updated welcome',
         ])->assertOk()->assertJsonPath('data.subject', 'Updated welcome');
+
+        $this->putJson('/api/admin/email/automations/review_1_year', [
+            'offset_days' => 365,
+        ])->assertOk()->assertJsonPath('data.offset_days', 365);
+
+        EmailAutomation::query()->whereKey('trial_convert_1')->update(['description' => 'stale']);
+
+        // Reloading re-seeds defaults: code-owned text syncs, admin choices survive.
+        $this->getJson('/api/admin/email/automations')->assertOk();
+        $this->getJson('/api/admin/email/templates')->assertOk();
+
+        $automation = EmailAutomation::query()->findOrFail('trial_convert_1');
+        $this->assertFalse($automation->enabled);
+        $this->assertSame('One day after trial expiry.', $automation->description);
+        $this->assertSame('Updated welcome', $template->fresh()->subject);
     }
 
     public function test_non_admin_cannot_access_email_centre(): void

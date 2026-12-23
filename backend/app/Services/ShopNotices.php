@@ -8,7 +8,10 @@ use App\Mail\ShopNoticeMail;
 use App\Models\EmailAutomation;
 use App\Models\EmailLog;
 use App\Models\ShopNotice;
+use App\Models\ShopReview;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -133,6 +136,10 @@ class ShopNotices
                         );
                     }
 
+                    if (EmailAutomation::isEnabled('review_trial') && $until === $day6Until) {
+                        $sent += $this->askForReview($user, 'review_trial', $until, "{$shop} is almost through the free trial.");
+                    }
+
                     if (EmailAutomation::isEnabled('trial_ending') && $until === $soon) {
                         $sent += $this->once($user, 'trial_ending', $until, 'Your TailorMate trial ends soon', "The free trial for {$shop} ends on {$until}. Subscribe in the app before that day to keep the shop open.\n\nOpen the app: {$app}");
                     }
@@ -184,6 +191,8 @@ class ShopNotices
                             "The paid plan for {$shop} ends on {$until}. Renew in the app before that day.\n\nOpen the app: {$app}",
                         );
                     }
+
+                    $sent += $this->subscriberReviewRequests($user, $shop);
                 }
 
                 if ($access === 'expired' && $user->subscription_status === SubscriptionStatus::Subscribed && $until < $today) {
@@ -293,6 +302,61 @@ class ShopNotices
             });
 
         return $sent;
+    }
+
+    private function subscriberReviewRequests(User $user, string $shop): int
+    {
+        $firstPaid = SubscriptionPayment::query()
+            ->where('user_id', $user->id)
+            ->where('purpose', 'plan')
+            ->where('status', 'success')
+            ->whereNull('refunded_at')
+            ->min('paid_at');
+
+        if ($firstPaid === null) {
+            return 0;
+        }
+
+        $sent = 0;
+        $milestones = [
+            'review_3_months' => [90, '3 months'],
+            'review_1_year' => [365, 'a year'],
+        ];
+
+        foreach ($milestones as $kind => [$defaultDays, $label]) {
+            $due = Carbon::parse($firstPaid)->addDays(EmailAutomation::offsetDays($kind, $defaultDays))->startOfDay();
+
+            // A 7-day window so a missed daily run still sends; once() keeps it to one email.
+            if (! EmailAutomation::isEnabled($kind) || now()->lt($due) || now()->gt($due->copy()->addDays(7))) {
+                continue;
+            }
+
+            $sent += $this->askForReview($user, $kind, $due->toDateString(), "{$shop} has used TailorMate for {$label}.");
+        }
+
+        return $sent;
+    }
+
+    private function askForReview(User $user, string $kind, string $noticeOn, string $lead): int
+    {
+        $businessId = $user->business?->id;
+
+        $reviewedRecently = $businessId !== null && ShopReview::query()
+            ->where('business_id', $businessId)
+            ->where('submitted_at', '>=', now()->subDays(30))
+            ->exists();
+
+        if ($reviewedRecently) {
+            return 0;
+        }
+
+        return $this->once(
+            $user,
+            $kind,
+            $noticeOn,
+            'How is TailorMate working for you?',
+            "Hi {$user->name},\n\n{$lead} Would you tell other tailors what you think? It takes one minute:\n\n1. Open the app: {$this->appUrl()}\n2. Tap More, then Review TailorMate\n3. Pick the stars and write a few words\n\nThank you,\nTailorMate by GITSYSTEM",
+        );
     }
 
     private function once(User $user, string $kind, string $until, string $subject, string $body): int

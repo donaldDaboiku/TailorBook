@@ -34,6 +34,7 @@ class RegisterRequest extends FormRequest
             'adult' => ['required', 'accepted'],
             'privacy' => ['required', 'accepted'],
             'terms' => ['required', 'accepted'],
+            'marketing_consent' => ['sometimes', 'boolean'],
         ];
     }
 

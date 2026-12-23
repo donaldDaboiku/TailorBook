@@ -10,8 +10,9 @@ class EmailCentreBootstrap
 {
     public function seedDefaults(): void
     {
+        // Create-only: admin toggles and template edits must survive dashboard loads.
         foreach ($this->automations() as $row) {
-            EmailAutomation::query()->updateOrCreate(
+            EmailAutomation::query()->firstOrCreate(
                 ['kind' => $row['kind']],
                 [
                     'name' => $row['name'],
@@ -23,7 +24,7 @@ class EmailCentreBootstrap
         }
 
         foreach ($this->templates() as $row) {
-            EmailTemplate::query()->updateOrCreate(
+            EmailTemplate::query()->firstOrCreate(
                 ['slug' => $row['slug']],
                 [
                     'name' => $row['name'],
@@ -138,6 +139,27 @@ class EmailCentreBootstrap
                 'description' => 'After 14 days without a login.',
                 'enabled' => true,
                 'offset_days' => 14,
+            ],
+            [
+                'kind' => 'review_trial',
+                'name' => 'Review request (trial day 6)',
+                'description' => 'Asks the shop to review TailorMate on day 6 of the trial.',
+                'enabled' => true,
+                'offset_days' => 6,
+            ],
+            [
+                'kind' => 'review_3_months',
+                'name' => 'Review request (3 months subscribed)',
+                'description' => 'Days after the first paid plan payment.',
+                'enabled' => true,
+                'offset_days' => 90,
+            ],
+            [
+                'kind' => 'review_1_year',
+                'name' => 'Review request (1 year subscribed)',
+                'description' => 'Days after the first paid plan payment.',
+                'enabled' => true,
+                'offset_days' => 365,
             ],
         ];
     }

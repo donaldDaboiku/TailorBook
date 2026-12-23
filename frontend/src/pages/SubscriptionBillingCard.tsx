@@ -45,12 +45,12 @@ export default function SubscriptionBillingCard({
     }
   }, [])
 
-  async function onPay() {
+  async function onPay(period: 'monthly' | 'yearly') {
     setError('')
     setBusy(true)
 
     try {
-      const checkout = await startBillingCheckout()
+      const checkout = await startBillingCheckout(period)
       window.location.assign(checkout.authorization_url)
     } catch (err) {
       setError(firstError(err))
@@ -98,6 +98,13 @@ export default function SubscriptionBillingCard({
           {plan.label}: {plan.amount_label} for {plan.days} days (Paystack).
         </p>
       )}
+      {plan?.yearly && (
+        <p className="lede">
+          {plan.yearly.label}: {plan.yearly.amount_label} for{' '}
+          {plan.yearly.days} days. You save {plan.yearly.saving_label} (2
+          months free).
+        </p>
+      )}
 
       {error && (
         <p className="form-error" role="alert">
@@ -108,15 +115,27 @@ export default function SubscriptionBillingCard({
       <button
         type="button"
         className="primary"
-        onClick={onPay}
+        onClick={() => void onPay('monthly')}
         disabled={busy || loadingPlan || !plan?.enabled}
       >
         {busy
           ? 'Opening Paystack…'
           : access === 'subscribed'
-            ? 'Extend with Paystack'
-            : 'Pay with Paystack'}
+            ? 'Extend 1 month with Paystack'
+            : 'Pay monthly with Paystack'}
       </button>
+      {plan?.yearly && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void onPay('yearly')}
+          disabled={busy || loadingPlan || !plan.enabled}
+        >
+          {access === 'subscribed'
+            ? `Extend 1 year (${plan.yearly.amount_label})`
+            : `Pay yearly (${plan.yearly.amount_label})`}
+        </button>
+      )}
 
       {plan && !plan.enabled && (
         <p className="status">

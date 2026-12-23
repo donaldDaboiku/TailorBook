@@ -72,6 +72,7 @@ export default function MorePage({
   const [referralError, setReferralError] = useState('')
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
+  const [marketing, setMarketing] = useState(user?.marketing_consent ?? false)
   const [shopName, setShopName] = useState(business?.name ?? '')
   const [phone, setPhone] = useState(business?.phone ?? '')
   const [whatsappPhone, setWhatsappPhone] = useState(
@@ -246,6 +247,7 @@ export default function MorePage({
       const next = await updateProfile({
         name: name.trim(),
         email: email.trim(),
+        marketing_consent: marketing,
       })
       setUser(next)
       setAccountSaved(true)
@@ -724,6 +726,16 @@ export default function MorePage({
               autoComplete="email"
               required
             />
+          </label>
+
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={marketing}
+              onChange={(event) => setMarketing(event.target.checked)}
+            />
+            Email me TailorMate tips, news and offers. You can turn this off
+            any time.
           </label>
 
           {accountError && (

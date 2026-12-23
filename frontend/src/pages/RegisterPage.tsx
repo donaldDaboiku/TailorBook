@@ -23,6 +23,7 @@ export default function RegisterPage({
   })
   const [adult, setAdult] = useState(false)
   const [privacy, setPrivacy] = useState(false)
+  const [marketing, setMarketing] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -67,6 +68,7 @@ export default function RegisterPage({
         adult,
         privacy,
         terms: privacy,
+        marketing_consent: marketing,
       })
     } catch (err) {
       setError(firstError(err))
@@ -241,6 +243,14 @@ export default function RegisterPage({
             required
           />
           I agree to the terms and the privacy notice, including storage outside Nigeria
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={marketing}
+            onChange={(event) => setMarketing(event.target.checked)}
+          />
+          Email me TailorMate tips, news and offers (optional)
         </label>
 
         {error && <p className="form-error" role="alert">{error}</p>}

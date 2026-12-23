@@ -50,6 +50,28 @@ class SettingsTest extends TestCase
         ]);
     }
 
+    public function test_a_tailor_can_opt_in_and_out_of_marketing_email(): void
+    {
+        $user = $this->tailor();
+        Sanctum::actingAs($user);
+
+        $this->putJson('/api/auth/profile', [
+            'name' => 'Ada',
+            'email' => 'ada@example.com',
+            'marketing_consent' => true,
+        ])->assertOk()->assertJsonPath('data.marketing_consent', true);
+
+        $this->assertNotNull($user->fresh()->marketing_consent_at);
+
+        $this->putJson('/api/auth/profile', [
+            'name' => 'Ada',
+            'email' => 'ada@example.com',
+            'marketing_consent' => false,
+        ])->assertOk()->assertJsonPath('data.marketing_consent', false);
+
+        $this->assertFalse($user->fresh()->allowsMarketingEmail());
+    }
+
     public function test_profile_email_must_stay_unique(): void
     {
         $owner = $this->tailor();

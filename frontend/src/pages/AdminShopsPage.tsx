@@ -1071,7 +1071,8 @@ function ShopModal({
               {shop.payments?.map((payment) => (
                 <li key={payment.id}>
                   {payment.amount_label}
-                  {payment.purpose === 'catalogue' ? ' · 10 catalogue styles' : ''} ·{' '}
+                  {payment.purpose === 'catalogue' ? ' · 10 catalogue styles' : ''}
+                  {(payment.plan_days ?? 0) >= 365 ? ' · yearly plan' : ''} ·{' '}
                   <span className={paymentBadgeClass(payment.status)}>
                     {payment.status}
                   </span>

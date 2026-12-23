@@ -238,16 +238,19 @@ class CatalogueTest extends TestCase
             'image' => UploadedFile::fake()->image('front.jpg', 40, 40),
             'image_back' => UploadedFile::fake()->image('back.jpg', 40, 40),
             'image_side' => UploadedFile::fake()->image('side.jpg', 40, 40),
+            'image_extra' => UploadedFile::fake()->image('gallery.jpg', 40, 40),
         ])->assertCreated()
             ->assertJsonPath('data.has_image', true)
             ->assertJsonPath('data.has_back', true)
-            ->assertJsonPath('data.has_side', true);
+            ->assertJsonPath('data.has_side', true)
+            ->assertJsonPath('data.has_extra', true);
 
         $id = $created->json('data.id');
-        $this->assertCount(3, Storage::disk('local')->allFiles());
+        $this->assertCount(4, Storage::disk('local')->allFiles());
         $this->get('/api/catalogue/'.$id.'/image')->assertOk();
         $this->get('/api/catalogue/'.$id.'/image?view=back')->assertOk();
         $this->get('/api/catalogue/'.$id.'/image?view=side')->assertOk();
+        $this->get('/api/catalogue/'.$id.'/image?view=extra')->assertOk();
         $this->get('/api/catalogue/'.$id.'/image?view=top')->assertNotFound();
 
         $this->deleteJson('/api/catalogue/'.$id)->assertOk();

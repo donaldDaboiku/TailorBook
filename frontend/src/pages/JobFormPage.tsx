@@ -156,7 +156,11 @@ export default function JobFormPage({
                     setAgreedAmount(style.price)
                   }}
                 >
-                  {style.has_image && <StylePhoto id={style.id} />}
+                  {style.has_image ? (
+                    <StylePhoto id={style.id} />
+                  ) : (
+                    style.has_extra && <StylePhoto id={style.id} view="extra" />
+                  )}
                   <strong>{style.name}</strong>
                   <span>{style.price_label}</span>
                 </button>

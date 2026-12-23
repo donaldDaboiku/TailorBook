@@ -26,6 +26,7 @@ class UserResource extends JsonResource
             'subscription_access' => $this->subscriptionAccessStatus(),
             'subscribed_until' => $this->subscribed_until?->toDateString(),
             'last_login_at' => $this->last_login_at?->toIso8601String(),
+            'marketing_consent' => $this->allowsMarketingEmail(),
             'business' => BusinessResource::make($this->whenLoaded('business')),
         ];
     }

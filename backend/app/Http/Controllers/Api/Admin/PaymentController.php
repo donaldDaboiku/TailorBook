@@ -71,6 +71,7 @@ class PaymentController extends Controller
             'amount_label' => $payment->amountLabel(),
             'currency' => $payment->currency,
             'purpose' => $payment->purpose ?: 'plan',
+            'plan_days' => $payment->plan_days,
             'channel' => $payment->channel,
             'status' => $payment->status,
             'gateway_response' => $payment->gateway_response,

@@ -45,6 +45,7 @@ class CatalogueController extends Controller
             'image' => ['nullable', 'image', 'max:800'],
             'image_back' => ['nullable', 'image', 'max:800'],
             'image_side' => ['nullable', 'image', 'max:800'],
+            'image_extra' => ['nullable', 'image', 'max:800'],
         ]);
 
         $item = DB::transaction(function () use ($business, $data, $billing) {
@@ -138,6 +139,7 @@ class CatalogueController extends Controller
             'image' => 'image_path',
             'image_back' => 'image_back_path',
             'image_side' => 'image_side_path',
+            'image_extra' => 'image_extra_path',
         ];
         $stored = [];
 
@@ -186,6 +188,7 @@ class CatalogueController extends Controller
             'front' => $item->image_path,
             'back' => $item->image_back_path,
             'side' => $item->image_side_path,
+            'extra' => $item->image_extra_path,
             default => null,
         };
 
@@ -205,6 +208,7 @@ class CatalogueController extends Controller
             'has_image' => $this->imageExists($item->image_path),
             'has_back' => $this->imageExists($item->image_back_path),
             'has_side' => $this->imageExists($item->image_side_path),
+            'has_extra' => $this->imageExists($item->image_extra_path),
         ];
     }
 

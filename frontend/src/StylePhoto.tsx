@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { fetchCatalogueImage } from './api'
+import { fetchCatalogueImage, type CatalogueView } from './api'
 
 export default function StylePhoto({
   id,
   view = 'front',
 }: {
   id: string
-  view?: 'front' | 'back' | 'side'
+  view?: CatalogueView
 }) {
   const [src, setSrc] = useState<string | null>(null)
 

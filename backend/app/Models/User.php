@@ -57,6 +57,14 @@ class User extends Authenticatable implements CanResetPasswordContract
         return $this->marketing_consent_at !== null && $this->marketing_unsubscribed_at === null;
     }
 
+    public function setMarketingConsent(bool $consent): void
+    {
+        $this->forceFill($consent
+            ? ['marketing_consent_at' => $this->marketing_consent_at ?? now(), 'marketing_unsubscribed_at' => null]
+            : ['marketing_unsubscribed_at' => now()]
+        )->save();
+    }
+
     public function business(): HasOne
     {
         return $this->hasOne(Business::class);

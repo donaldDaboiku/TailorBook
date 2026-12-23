@@ -52,6 +52,9 @@ return [
         'plan_days' => (int) env('PAYSTACK_PLAN_DAYS', 30),
         'trial_days' => (int) env('TRIAL_DAYS', 7),
         'plan_label' => env('PAYSTACK_PLAN_LABEL', 'Monthly shop plan'),
+        // Defaults to 10 months' price for a year (2 months free).
+        'yearly_amount' => (int) env('PAYSTACK_YEARLY_AMOUNT') ?: 10 * (int) env('PAYSTACK_PLAN_AMOUNT', 500000),
+        'yearly_days' => (int) env('PAYSTACK_YEARLY_DAYS') ?: 365,
         'catalogue_free' => 40,
         'catalogue_pack' => 10,
         'catalogue_pack_amount' => 100000,

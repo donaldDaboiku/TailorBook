@@ -16,6 +16,7 @@ class SubscriptionPayment extends Model
         'amount',
         'currency',
         'purpose',
+        'plan_days',
         'channel',
         'gateway_response',
         'failure_message',

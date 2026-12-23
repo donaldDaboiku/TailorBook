@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\SubscriptionStatus;
 use App\Mail\ShopNoticeMail;
 use App\Models\Business;
+use App\Models\ShopReview;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,43 @@ class ShopNoticeTest extends TestCase
         });
     }
 
+    public function test_review_requests_go_out_on_trial_day_six_and_subscription_milestones(): void
+    {
+        Mail::fake();
+        config(['services.paystack.trial_days' => 7]);
+
+        $this->shop('trial-review@example.com', SubscriptionStatus::Free, now()->addDay()->toDateString());
+        $threeMonths = $this->shop('quarter@example.com', SubscriptionStatus::Subscribed, now()->addDays(20)->toDateString());
+        $year = $this->shop('year@example.com', SubscriptionStatus::Subscribed, now()->addDays(20)->toDateString());
+        $reviewed = $this->shop('reviewed@example.com', SubscriptionStatus::Subscribed, now()->addDays(20)->toDateString());
+        $early = $this->shop('early@example.com', SubscriptionStatus::Subscribed, now()->addDays(20)->toDateString());
+
+        $this->paidPlan($threeMonths, now()->subDays(92));
+        $this->paidPlan($year, now()->subDays(365));
+        $this->paidPlan($reviewed, now()->subDays(90));
+        $this->paidPlan($early, now()->subDays(40));
+        ShopReview::query()->create([
+            'business_id' => $reviewed->business->id,
+            'rating' => 5,
+            'body' => 'Great',
+            'status' => 'pending',
+            'submitted_at' => now()->subDays(3),
+        ]);
+
+        $this->artisan('shops:notify')->assertSuccessful();
+        $this->artisan('shops:notify')->assertSuccessful();
+
+        $review = fn (string $email) => fn (ShopNoticeMail $mail) => $mail->hasTo($email)
+            && $mail->subjectLine === 'How is TailorMate working for you?';
+
+        Mail::assertSent(ShopNoticeMail::class, $review('trial-review@example.com'));
+        $this->assertCount(1, Mail::sent(ShopNoticeMail::class, $review('quarter@example.com')));
+        Mail::assertSent(ShopNoticeMail::class, fn (ShopNoticeMail $mail) => $review('year@example.com')($mail)
+            && str_contains($mail->bodyText, 'a year'));
+        Mail::assertNotSent(ShopNoticeMail::class, $review('reviewed@example.com'));
+        Mail::assertNotSent(ShopNoticeMail::class, $review('early@example.com'));
+    }
+
     public function test_a_renewal_payment_sends_a_renewal_email(): void
     {
         Mail::fake();
@@ -141,6 +179,19 @@ class ShopNoticeTest extends TestCase
                 && $mail->subjectLine === 'Your TailorMate plan was renewed'
                 && str_contains($mail->bodyText, now()->addDays(40)->toDateString());
         });
+    }
+
+    private function paidPlan(User $user, \DateTimeInterface $paidAt): void
+    {
+        SubscriptionPayment::query()->create([
+            'user_id' => $user->id,
+            'reference' => 'tm_'.$user->id,
+            'amount' => 500000,
+            'currency' => 'NGN',
+            'purpose' => 'plan',
+            'status' => 'success',
+            'paid_at' => $paidAt,
+        ]);
     }
 
     private function shop(string $email, SubscriptionStatus $status, ?string $until): User

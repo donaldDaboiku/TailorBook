@@ -61,7 +61,10 @@ class AuthController extends Controller
             $referrals->assign($business, $referrer);
             $referrals->ensureCode($business);
             $referrals->noteSignup($business);
-            $user->forceFill(['privacy_accepted_at' => now()])->save();
+            $user->forceFill([
+                'privacy_accepted_at' => now(),
+                'marketing_consent_at' => ! empty($data['marketing_consent']) ? now() : null,
+            ])->save();
 
             return $user->load('business');
         });
@@ -123,6 +126,10 @@ class AuthController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
         ]);
+
+        if (array_key_exists('marketing_consent', $data) && (bool) $data['marketing_consent'] !== $user->allowsMarketingEmail()) {
+            $user->setMarketingConsent((bool) $data['marketing_consent']);
+        }
 
         return UserResource::make($user->fresh()->load('business'));
     }

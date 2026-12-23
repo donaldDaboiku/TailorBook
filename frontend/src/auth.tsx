@@ -24,22 +24,7 @@ type AuthContextValue = {
   loading: boolean
   offline: boolean
   login: (email: string, password: string) => Promise<void>
-  register: (payload: {
-    name: string
-    email: string
-    password: string
-    password_confirmation: string
-    business_name: string
-    phone: string
-    country: string
-    state: string
-    measurement_unit: 'cm' | 'in'
-    currency: string
-    invite_code?: string
-    adult: boolean
-    privacy: boolean
-    terms: boolean
-  }) => Promise<void>
+  register: (payload: Parameters<typeof apiRegister>[0]) => Promise<void>
   setUser: (user: User) => void
   clearUser: () => void
   logout: () => Promise<void>
@@ -105,22 +90,7 @@ export function AuthProvider({
     }
   }
 
-  async function register(payload: {
-    name: string
-    email: string
-    password: string
-    password_confirmation: string
-    business_name: string
-    phone: string
-    country: string
-    state: string
-    measurement_unit: 'cm' | 'in'
-    currency: string
-    invite_code?: string
-    adult: boolean
-    privacy: boolean
-    terms: boolean
-  }) {
+  async function register(payload: Parameters<typeof apiRegister>[0]) {
     const result = await apiRegister(payload)
     markTutorialUnseen(result.user.id)
     setDemoAccount(result.user.is_demo_account)

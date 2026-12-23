@@ -253,16 +253,7 @@ class EmailController extends Controller
             'consent' => ['required', 'boolean'],
         ]);
 
-        if ($data['consent']) {
-            $user->forceFill([
-                'marketing_consent_at' => $user->marketing_consent_at ?? now(),
-                'marketing_unsubscribed_at' => null,
-            ])->save();
-        } else {
-            $user->forceFill([
-                'marketing_unsubscribed_at' => now(),
-            ])->save();
-        }
+        $user->setMarketingConsent((bool) $data['consent']);
 
         return response()->json([
             'data' => [

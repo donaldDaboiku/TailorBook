@@ -68,6 +68,7 @@ export type User = {
   subscription_access?: SubscriptionAccess
   subscribed_until?: string | null
   last_login_at?: string | null
+  marketing_consent?: boolean
   business?: Business | null
 }
 
@@ -78,6 +79,13 @@ export type BillingPlan = {
   currency: string
   days: number
   enabled: boolean
+  yearly?: {
+    label: string
+    amount: number
+    amount_label: string
+    days: number
+    saving_label: string
+  }
 }
 
 export type SubscriptionStatus = 'free' | 'subscribed'
@@ -92,6 +100,7 @@ export type AdminPayment = {
   amount_label: string
   currency: string
   purpose?: string
+  plan_days?: number | null
   channel: string | null
   status: PaymentStatus
   gateway_response: string | null
@@ -494,6 +503,7 @@ export async function register(payload: {
   adult: boolean
   privacy: boolean
   terms: boolean
+  marketing_consent?: boolean
 }): Promise<AuthResponse> {
   return authRequest('/api/auth/register', payload)
 }
@@ -660,13 +670,18 @@ export async function fetchBillingPlan(): Promise<BillingPlan> {
   return data.data
 }
 
-export async function startBillingCheckout(): Promise<{
+export async function startBillingCheckout(
+  period: 'monthly' | 'yearly' = 'monthly',
+): Promise<{
   authorization_url: string
   reference: string
 }> {
   const data = await apiJson<{
     data: { authorization_url: string; reference: string }
-  }>('/api/billing/checkout', { method: 'POST' })
+  }>('/api/billing/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ period }),
+  })
 
   if (!data.data?.authorization_url || !data.data.reference) {
     throw new Error('bad response')
@@ -1103,6 +1118,7 @@ export async function updateShopMarketingConsent(
 export async function updateProfile(payload: {
   name: string
   email: string
+  marketing_consent?: boolean
 }): Promise<User> {
   const data = await apiJson<{ data: User }>('/api/auth/profile', {
     method: 'PUT',
@@ -1978,6 +1994,7 @@ export type CatalogueStyle = {
   has_image: boolean
   has_back: boolean
   has_side: boolean
+  has_extra?: boolean
 }
 
 export type CatalogueAllowance = {
@@ -2038,6 +2055,7 @@ export async function createCatalogueStyle(input: {
   image?: File | null
   imageBack?: File | null
   imageSide?: File | null
+  imageExtra?: File | null
 }): Promise<CatalogueStyle> {
   const body = new FormData()
   body.append('name', input.name.trim())
@@ -2050,6 +2068,9 @@ export async function createCatalogueStyle(input: {
   }
   if (input.imageSide) {
     body.append('image_side', input.imageSide)
+  }
+  if (input.imageExtra) {
+    body.append('image_extra', input.imageExtra)
   }
 
   const response = await fetch(apiUrl('/api/catalogue'), {
@@ -2089,9 +2110,11 @@ export async function startCatalogueCheckout(): Promise<{
   return data.data
 }
 
+export type CatalogueView = 'front' | 'back' | 'side' | 'extra'
+
 export async function fetchCatalogueImage(
   id: string,
-  view: 'front' | 'back' | 'side' = 'front',
+  view: CatalogueView = 'front',
 ): Promise<string | null> {
   const query = view === 'front' ? '' : `?view=${view}`
   const response = await fetch(apiUrl(`/api/catalogue/${id}/image${query}`), {

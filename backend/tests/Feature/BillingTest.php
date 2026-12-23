@@ -95,6 +95,60 @@ class BillingTest extends TestCase
         ]);
     }
 
+    public function test_yearly_plan_charges_ten_months_and_adds_a_year(): void
+    {
+        config([
+            'services.paystack.yearly_amount' => 5000000,
+            'services.paystack.yearly_days' => 365,
+        ]);
+        $user = User::factory()->create(['subscription_status' => SubscriptionStatus::Free]);
+        Business::factory()->create(['user_id' => $user->id]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/billing/plan')
+            ->assertOk()
+            ->assertJsonPath('data.yearly.amount', 5000000)
+            ->assertJsonPath('data.yearly.saving_label', '₦10,000.00');
+
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://checkout.paystack.com/test'],
+            ]),
+        ]);
+
+        $reference = $this->postJson('/api/billing/checkout', ['period' => 'yearly'])
+            ->assertOk()
+            ->json('data.reference');
+
+        $this->assertDatabaseHas('subscription_payments', [
+            'reference' => $reference,
+            'amount' => 5000000,
+            'plan_days' => 365,
+        ]);
+
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'amount' => 5000000,
+                    'currency' => 'NGN',
+                    'reference' => $reference,
+                ],
+            ]),
+        ]);
+
+        $this->postJson('/api/billing/verify', ['reference' => $reference])->assertOk();
+
+        $this->assertSame(
+            now()->addDays(365)->toDateString(),
+            $user->fresh()->subscribed_until->toDateString(),
+        );
+
+        $this->postJson('/api/billing/checkout', ['period' => 'weekly'])->assertUnprocessable();
+    }
+
     public function test_expired_shop_can_login_and_only_use_billing_routes(): void
     {
         $user = User::factory()->create([

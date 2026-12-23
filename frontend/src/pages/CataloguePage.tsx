@@ -18,6 +18,7 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
   const [front, setFront] = useState<File | null>(null)
   const [back, setBack] = useState<File | null>(null)
   const [side, setSide] = useState<File | null>(null)
+  const [extra, setExtra] = useState<File | null>(null)
   const [imageKey, setImageKey] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,10 +56,11 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
     setError('')
 
     try {
-      const [photo, photoBack, photoSide] = await Promise.all([
+      const [photo, photoBack, photoSide, photoExtra] = await Promise.all([
         shrinkOrNull(front),
         shrinkOrNull(back),
         shrinkOrNull(side),
+        shrinkOrNull(extra),
       ])
       const saved = await createCatalogueStyle({
         name,
@@ -66,6 +68,7 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
         image: photo,
         imageBack: photoBack,
         imageSide: photoSide,
+        imageExtra: photoExtra,
       })
       setStyles((current) =>
         [...current, saved].sort((a, b) => a.name.localeCompare(b.name)),
@@ -78,6 +81,7 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
       setFront(null)
       setBack(null)
       setSide(null)
+      setExtra(null)
       setImageKey((current) => current + 1)
     } catch (err) {
       setError(firstError(err))
@@ -121,7 +125,8 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
       <h1>Design catalogue</h1>
       <p className="lede">
         Styles for this shop. Take a front, back, and side photo, plus a name
-        and the usual price. On a phone, each photo opens the camera. On a new
+        and the usual price. On a phone, each photo opens the camera. Already
+        have the style in your gallery? Add it under Other photo. On a new
         job, tap a style to fill the outfit and the amount. The first{' '}
         {allowance?.free ?? 40} are free. After that, {allowance?.pack ?? 10}{' '}
         more cost {allowance?.pack_label ?? '₦1,000.00'}.
@@ -200,6 +205,15 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
             onChange={(event) => setSide(event.target.files?.[0] ?? null)}
           />
         </label>
+        <label>
+          Other photo (from gallery)
+          <input
+            key={`extra-${imageKey}`}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => setExtra(event.target.files?.[0] ?? null)}
+          />
+        </label>
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -219,7 +233,7 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
       <ul className="style-list">
         {styles.map((style) => (
           <li key={style.id} className="style-card">
-            {(style.has_image || style.has_back || style.has_side) && (
+            {(style.has_image || style.has_back || style.has_side || style.has_extra) && (
               <div className="style-angles">
                 {style.has_image && (
                   <figure>
@@ -237,6 +251,12 @@ export default function CataloguePage({ onBack }: { onBack: () => void }) {
                   <figure>
                     <StylePhoto id={style.id} view="side" />
                     <figcaption>Side</figcaption>
+                  </figure>
+                )}
+                {style.has_extra && (
+                  <figure>
+                    <StylePhoto id={style.id} view="extra" />
+                    <figcaption>Other</figcaption>
                   </figure>
                 )}
               </div>

@@ -17,6 +17,7 @@ class CatalogueItem extends Model
         'image_path',
         'image_back_path',
         'image_side_path',
+        'image_extra_path',
     ];
 
     /**
@@ -28,6 +29,7 @@ class CatalogueItem extends Model
             $this->image_path,
             $this->image_back_path,
             $this->image_side_path,
+            $this->image_extra_path,
         ], fn (mixed $path): bool => is_string($path) && $path !== ''));
     }
 

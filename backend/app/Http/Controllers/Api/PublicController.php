@@ -62,6 +62,7 @@ class PublicController extends Controller
                     'label' => $plan['label'],
                     'amount_label' => $plan['amount_label'],
                     'days' => $plan['days'],
+                    'yearly_amount_label' => $plan['yearly']['amount_label'],
                     'trial_days' => (int) config('services.paystack.trial_days'),
                 ],
                 'state_options' => NigerianStates::all(),

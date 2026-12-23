@@ -19,16 +19,28 @@ class PaystackBilling
     {
         $amount = (int) config('services.paystack.plan_amount');
         $days = (int) config('services.paystack.plan_days');
-        $naira = number_format($amount / 100, 2, '.', ',');
+        $yearlyAmount = (int) config('services.paystack.yearly_amount');
 
         return [
             'label' => (string) config('services.paystack.plan_label'),
             'amount' => $amount,
-            'amount_label' => "₦{$naira}",
+            'amount_label' => $this->nairaLabel($amount),
             'currency' => 'NGN',
             'days' => $days,
             'enabled' => $this->configured(),
+            'yearly' => [
+                'label' => 'Yearly shop plan',
+                'amount' => $yearlyAmount,
+                'amount_label' => $this->nairaLabel($yearlyAmount),
+                'days' => (int) config('services.paystack.yearly_days'),
+                'saving_label' => $this->nairaLabel(max(0, 12 * $amount - $yearlyAmount)),
+            ],
         ];
+    }
+
+    private function nairaLabel(int $kobo): string
+    {
+        return '₦'.number_format($kobo / 100, 2, '.', ',');
     }
 
     public function configured(): bool
@@ -39,7 +51,7 @@ class PaystackBilling
     /**
      * @return array{authorization_url: string, reference: string}
      */
-    public function initialize(User $user): array
+    public function initialize(User $user, string $period = 'monthly'): array
     {
         if ($user->isDemoAccount()) {
             throw new RuntimeException('Demo accounts cannot make payments.');
@@ -54,6 +66,9 @@ class PaystackBilling
         }
 
         $plan = $this->plan();
+        if ($period === 'yearly') {
+            $plan = $plan['yearly'];
+        }
         $reference = 'tm_'.Str::lower(Str::ulid());
 
         SubscriptionPayment::query()->create([
@@ -62,6 +77,7 @@ class PaystackBilling
             'amount' => $plan['amount'],
             'currency' => 'NGN',
             'purpose' => 'plan',
+            'plan_days' => $plan['days'],
             'status' => 'pending',
         ]);
 
@@ -418,7 +434,7 @@ class PaystackBilling
 
             app(Referrals::class)->notePlanRefunded($user);
 
-            $days = (int) config('services.paystack.plan_days');
+            $days = $this->paymentDays($locked);
 
             if ($user->subscribed_until === null) {
                 $user->forceFill([
@@ -485,7 +501,7 @@ class PaystackBilling
                     'catalogue_extra' => (int) $shop->catalogue_extra + $this->cataloguePack()['slots'],
                 ])->save();
             } else {
-                $days = (int) config('services.paystack.plan_days');
+                $days = $this->paymentDays($locked);
                 $extending = $user->subscription_status === SubscriptionStatus::Subscribed
                     && $user->subscribed_until !== null
                     && $user->subscribed_until->copy()->endOfDay()->isFuture();
@@ -522,6 +538,11 @@ class PaystackBilling
         }
 
         return $user;
+    }
+
+    private function paymentDays(SubscriptionPayment $payment): int
+    {
+        return (int) ($payment->plan_days ?: config('services.paystack.plan_days'));
     }
 
     private function revokeIfPaystackConfirmsRefund(string $reference): void

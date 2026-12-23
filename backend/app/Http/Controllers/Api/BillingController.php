@@ -20,8 +20,12 @@ class BillingController extends Controller
 
     public function checkout(Request $request, PaystackBilling $billing): JsonResponse
     {
+        $data = $request->validate([
+            'period' => ['nullable', 'in:monthly,yearly'],
+        ]);
+
         try {
-            $checkout = $billing->initialize($request->user());
+            $checkout = $billing->initialize($request->user(), $data['period'] ?? 'monthly');
         } catch (RuntimeException $e) {
             return response()->json([
                 'message' => $e->getMessage(),

@@ -361,7 +361,7 @@ On the API service, set:
 - `MAIL_MAILER` to `smtp` (or `resend`), plus `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS`. Password reset and receipt emails use this.
 - `SESSION_SECURE_COOKIE=true` and `SANCTUM_EXPIRATION=43200` (login tokens last 30 days).
 
-The API sends `nosniff`, `DENY` framing, a referrer policy, and HSTS in production. The static site sends the same headers from `render.yaml`.
+The API sends `nosniff`, `DENY` framing, a referrer policy, and HSTS in production.
 
 Database dumps:
 

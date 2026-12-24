@@ -105,6 +105,73 @@ class SlipScanTest extends TestCase
             );
     }
 
+    public function test_provider_errors_explain_the_real_cause(): void
+    {
+        config([
+            'services.slip_ocr.driver' => 'openai',
+            'services.slip_ocr.api_key' => 'test-key',
+            'services.slip_ocr.base_url' => 'https://ocr.test/v1',
+        ]);
+
+        $user = User::factory()->create();
+        Business::factory()->create(['user_id' => $user->id]);
+        Sanctum::actingAs($user);
+
+        $cases = [
+            [401, 'invalid_api_key', 'AI key was rejected'],
+            [429, 'insufficient_quota', 'run out of credit'],
+            [404, 'model_not_found', 'AI model is not set up'],
+        ];
+
+        $sequence = Http::sequence();
+        foreach ($cases as [$status, $code]) {
+            $sequence->push(['error' => ['code' => $code, 'message' => 'x']], $status);
+        }
+        Http::fake(['https://ocr.test/v1/*' => $sequence]);
+
+        foreach ($cases as [, , $message]) {
+            $this->post('/api/scan/slip', [
+                'image' => UploadedFile::fake()->image('slip.jpg'),
+            ], ['Accept' => 'application/json'])
+                ->assertStatus(422)
+                ->assertSee($message);
+        }
+    }
+
+    public function test_prompt_lists_the_shops_own_field_labels(): void
+    {
+        config([
+            'services.slip_ocr.driver' => 'openai',
+            'services.slip_ocr.api_key' => 'test-key',
+            'services.slip_ocr.base_url' => 'https://ocr.test/v1',
+        ]);
+
+        Http::fake([
+            'https://ocr.test/v1/chat/completions' => Http::response([
+                'choices' => [['message' => ['content' => json_encode([
+                    'template_slug' => 'female',
+                    'measurements' => ['bust' => 48, 'gown_length' => 67],
+                ])]]],
+            ]),
+        ]);
+
+        $user = User::factory()->create();
+        Business::factory()->create(['user_id' => $user->id]);
+        Sanctum::actingAs($user);
+
+        $this->post('/api/scan/slip', [
+            'image' => UploadedFile::fake()->image('slip.jpg'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.measurements.bust', 48)
+            ->assertJsonPath('data.measurements.gown_length', 67);
+
+        Http::assertSent(fn ($request) => str_contains(
+            (string) data_get($request->data(), 'messages.1.content.0.text'),
+            'gown_length (Gown Length)',
+        ));
+    }
+
     public function test_fake_driver_returns_sample_slip_data(): void
     {
         config(['services.slip_ocr.driver' => 'fake']);

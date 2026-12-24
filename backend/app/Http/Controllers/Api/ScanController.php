@@ -18,11 +18,19 @@ class ScanController extends Controller
         $business = $this->business($request);
 
         $validated = $request->validate([
-            'image' => ['required', 'file', 'image', 'max:4096'],
+            'image' => ['required', 'file', 'image', 'max:8192'],
         ]);
 
+        $templates = MeasurementTemplates::forBusiness($business, true);
+        $fields = $templates
+            ->flatMap(fn (array $template) => $template['fields'])
+            ->unique('key')
+            ->map(fn (array $field) => ['key' => $field['key'], 'label' => $field['label']])
+            ->values()
+            ->all();
+
         try {
-            $draft = $ocr->read($validated['image']);
+            $draft = $ocr->read($validated['image'], $fields);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
@@ -30,7 +38,6 @@ class ScanController extends Controller
         }
 
         $matched = $this->matchCustomer($business, $draft['phone']);
-        $templates = MeasurementTemplates::forBusiness($business, true);
         $template = $templates->firstWhere('slug', $draft['template_slug'])
             ?? $templates->first();
 

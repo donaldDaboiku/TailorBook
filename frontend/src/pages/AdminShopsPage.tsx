@@ -11,6 +11,7 @@ import {
   suspendAdminShop,
   unsuspendAdminShop,
   updateAdminCataloguePrice,
+  updateAdminSubscriptionPrice,
   updateAdminReferral,
   approveAdminReferral,
   rejectAdminReferral,
@@ -96,6 +97,9 @@ export default function AdminShopsPage() {
   const [place, setPlace] = useState<string | null>(null)
   const [stateOptions, setStateOptions] = useState<string[]>([])
   const [catalogue, setCatalogue] = useState<AdminCatalogueOffer | null>(null)
+  const [monthlyPrice, setMonthlyPrice] = useState('')
+  const [yearlyPrice, setYearlyPrice] = useState('')
+  const [priceSaved, setPriceSaved] = useState(false)
   const [freeStyles, setFreeStyles] = useState('40')
   const [packStyles, setPackStyles] = useState('10')
   const [packPrice, setPackPrice] = useState('1000')
@@ -156,6 +160,8 @@ export default function AdminShopsPage() {
       setFreeStyles(String(shopList.catalogue.free))
       setPackStyles(String(shopList.catalogue.pack))
       setPackPrice(String(shopList.catalogue.amount))
+      setMonthlyPrice(String(shopList.subscriptionPrice?.monthly ?? ''))
+      setYearlyPrice(String(shopList.subscriptionPrice?.yearly ?? ''))
       setPayments(paymentRows)
       setFeedback(notes)
       setReviews(reviewRows)
@@ -333,6 +339,30 @@ export default function AdminShopsPage() {
       .toLowerCase()
       .includes(needle)
   })
+
+  async function onSaveSubscriptionPrice(event: FormEvent) {
+    event.preventDefault()
+
+    const yearly = yearlyPrice.trim() ? Number(yearlyPrice) : null
+    const summary = yearly === null ? 'yearly plan off' : `₦${yearly} a year`
+    if (!window.confirm(`Charge every shop ₦${monthlyPrice} a month, ${summary}?`)) {
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    setPriceSaved(false)
+
+    try {
+      await updateAdminSubscriptionPrice({ monthly: Number(monthlyPrice), yearly })
+      await reload(q, paymentFilter)
+      setPriceSaved(true)
+    } catch (err) {
+      setError(firstError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function onSavePackPrice(event: FormEvent) {
     event.preventDefault()
@@ -535,6 +565,46 @@ export default function AdminShopsPage() {
         <p className="lede">
           {appName} shops. Signed in as {user?.email}.
         </p>
+        <form
+          className="form"
+          onSubmit={(event) => void onSaveSubscriptionPrice(event)}
+        >
+          <h2 className="section-title">Subscription price</h2>
+          <label>
+            Monthly price (₦)
+            <input
+              type="number"
+              min="100"
+              max="1000000"
+              step="1"
+              value={monthlyPrice}
+              onChange={(event) => setMonthlyPrice(event.target.value)}
+              disabled={loading}
+              required
+            />
+          </label>
+          <label>
+            Yearly price (₦)
+            <input
+              type="number"
+              min="100"
+              max="12000000"
+              step="1"
+              value={yearlyPrice}
+              onChange={(event) => setYearlyPrice(event.target.value)}
+              disabled={loading}
+              placeholder="Leave empty to switch yearly off"
+            />
+          </label>
+          <p className="status" role="status">
+            {priceSaved ? 'Price saved. ' : ''}
+            Used for the next payment each shop makes. Days already paid for do
+            not change.
+          </p>
+          <button type="submit" className="secondary" disabled={busy || loading}>
+            {busy ? 'Saving…' : 'Save subscription price'}
+          </button>
+        </form>
         <form className="form" onSubmit={(event) => void onSavePackPrice(event)}>
           <h2 className="section-title">Catalogue for every shop</h2>
           <label>
@@ -759,16 +829,19 @@ export default function AdminShopsPage() {
 
       {!loading && actions.length > 0 && (
         <section className="card muted-card">
-          <h2 className="section-title">Password resets</h2>
+          <h2 className="section-title">Admin activity</h2>
           <p className="status">
-            Each reset keeps the reason. The shop email is removed if that
+            Password resets and price changes. The shop email is removed if that
             account is deleted.
           </p>
           <ol className="activity-list">
             {actions.map((action) => (
               <li key={action.id}>
                 {action.created_at.slice(0, 10)} ·{' '}
-                {action.target_email ?? 'Deleted shop'} · {action.reason}
+                {action.action === 'subscription_price'
+                  ? 'Subscription price'
+                  : (action.target_email ?? 'Deleted shop')}{' '}
+                · {action.reason}
               </li>
             ))}
           </ol>

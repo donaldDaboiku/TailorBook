@@ -242,4 +242,40 @@ class AdminShopTest extends TestCase
             'extra' => 20,
         ])->assertForbidden();
     }
+
+    public function test_admin_can_change_the_subscription_price_and_turn_yearly_off(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_x', 'services.paystack.public_key' => 'pk_test_x']);
+        $admin = User::factory()->admin()->create();
+        $tailor = User::factory()->create();
+        Business::factory()->create(['user_id' => $tailor->id]);
+
+        Sanctum::actingAs($admin);
+
+        $this->putJson('/api/admin/subscription-price', ['monthly' => 6500, 'yearly' => 70000])
+            ->assertOk()
+            ->assertJsonPath('data', ['monthly' => 6500, 'yearly' => 70000]);
+
+        $plan = app(PaystackBilling::class)->plan();
+        $this->assertSame(650000, $plan['amount']);
+        $this->assertSame('₦8,000.00', $plan['yearly']['saving_label']);
+
+        $this->putJson('/api/admin/subscription-price', ['monthly' => 7000, 'yearly' => null])
+            ->assertOk()
+            ->assertJsonPath('data.yearly', null);
+        $this->putJson('/api/admin/subscription-price', ['monthly' => 0])->assertUnprocessable();
+
+        $this->assertDatabaseHas('admin_actions', [
+            'user_id' => $admin->id,
+            'action' => 'subscription_price',
+            'reason' => 'Monthly ₦6,500 to ₦7,000, yearly ₦70,000 to off',
+        ]);
+
+        Sanctum::actingAs($tailor);
+
+        $this->putJson('/api/admin/subscription-price', ['monthly' => 100])->assertForbidden();
+        $this->postJson('/api/billing/checkout', ['period' => 'yearly'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'The yearly plan is not available right now.');
+    }
 }

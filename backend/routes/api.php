@@ -95,8 +95,11 @@ Route::middleware(['auth:sanctum', 'active', 'demo.readonly'])->group(function (
     Route::post('/billing/verify', [BillingController::class, 'verify'])
         ->middleware('throttle:20,1');
 
-    Route::post('/scan/slip', [ScanController::class, 'slip'])
-        ->middleware('throttle:10,1');
+    Route::middleware('throttle:15,1,ai-capture')->group(function () {
+        Route::post('/scan/slip', [ScanController::class, 'slip']);
+        Route::post('/scan/text', [ScanController::class, 'text']);
+        Route::post('/scan/voice', [ScanController::class, 'voice']);
+    });
 
     Route::get('/customers', [CustomerController::class, 'index']);
     Route::post('/customers', [CustomerController::class, 'store']);
@@ -148,6 +151,7 @@ Route::middleware(['auth:sanctum', 'active', 'demo.readonly'])->group(function (
         Route::put('/shops/{user}/state', [AdminShopController::class, 'updateState']);
         Route::put('/shops/{user}/subscription', [AdminShopController::class, 'updateSubscription']);
         Route::put('/shops/{user}/catalogue', [AdminShopController::class, 'updateCatalogue']);
+        Route::put('/subscription-price', [AdminShopController::class, 'updateSubscriptionPrice']);
         Route::put('/catalogue-price', [AdminShopController::class, 'updateCataloguePrice']);
         Route::get('/referrals', [AdminReferralController::class, 'index']);
         Route::put('/referrals', [AdminReferralController::class, 'update']);

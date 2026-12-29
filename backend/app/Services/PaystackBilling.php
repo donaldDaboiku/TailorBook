@@ -17,9 +17,11 @@ class PaystackBilling
 {
     public function plan(): array
     {
-        $amount = (int) config('services.paystack.plan_amount');
+        $amount = $this->storedInt('plan_amount', (int) config('services.paystack.plan_amount'));
         $days = (int) config('services.paystack.plan_days');
-        $yearlyAmount = (int) config('services.paystack.yearly_amount');
+        // An admin who clears the yearly price stores 0, which turns the yearly plan off.
+        $yearlyAmount = $this->storedInt('yearly_amount', (int) config('services.paystack.yearly_amount'));
+        $saving = 12 * $amount - $yearlyAmount;
 
         return [
             'label' => (string) config('services.paystack.plan_label'),
@@ -28,12 +30,12 @@ class PaystackBilling
             'currency' => 'NGN',
             'days' => $days,
             'enabled' => $this->configured(),
-            'yearly' => [
+            'yearly' => $yearlyAmount <= 0 ? null : [
                 'label' => 'Yearly shop plan',
                 'amount' => $yearlyAmount,
                 'amount_label' => $this->nairaLabel($yearlyAmount),
                 'days' => (int) config('services.paystack.yearly_days'),
-                'saving_label' => $this->nairaLabel(max(0, 12 * $amount - $yearlyAmount)),
+                'saving_label' => $saving > 0 ? $this->nairaLabel($saving) : null,
             ],
         ];
     }
@@ -67,7 +69,7 @@ class PaystackBilling
 
         $plan = $this->plan();
         if ($period === 'yearly') {
-            $plan = $plan['yearly'];
+            $plan = $plan['yearly'] ?? throw new RuntimeException('The yearly plan is not available right now.');
         }
         $reference = 'tm_'.Str::lower(Str::ulid());
 

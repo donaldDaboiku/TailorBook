@@ -101,8 +101,9 @@ export default function SubscriptionBillingCard({
       {plan?.yearly && (
         <p className="lede">
           {plan.yearly.label}: {plan.yearly.amount_label} for{' '}
-          {plan.yearly.days} days. You save {plan.yearly.saving_label} (2
-          months free).
+          {plan.yearly.days} days.
+          {plan.yearly.saving_label &&
+            ` You save ${plan.yearly.saving_label} compared with paying monthly.`}
         </p>
       )}
 

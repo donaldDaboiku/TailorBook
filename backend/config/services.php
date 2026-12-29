@@ -71,7 +71,10 @@ return [
         'api_key' => env('SLIP_OCR_API_KEY', env('OPENAI_API_KEY')),
         'base_url' => rtrim((string) env('SLIP_OCR_BASE_URL', 'https://api.openai.com/v1'), '/'),
         'model' => env('SLIP_OCR_MODEL', 'gpt-4o-mini'),
+        'transcribe_model' => env('SLIP_OCR_TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe'),
         'timeout' => (int) env('SLIP_OCR_TIMEOUT', 60),
+        // AI reads per shop per day. Caps the bill until credits exist.
+        'daily_limit' => (int) env('SLIP_OCR_DAILY_LIMIT', 100),
     ],
 
 ];

@@ -10,6 +10,7 @@ import {
   type CustomerJob,
   type OrderStatus,
 } from '../api'
+import { daysFromToday } from '../dates'
 import { useI18n } from '../i18n'
 import StylePhoto from '../StylePhoto'
 
@@ -20,16 +21,6 @@ function datePlusDays(days: number): string {
   const day = String(date.getDate()).padStart(2, '0')
 
   return `${date.getFullYear()}-${month}-${day}`
-}
-
-function daysFromToday(iso: string): number {
-  const [year, month, day] = iso.split('-').map(Number)
-  const target = new Date(year, month - 1, day)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  target.setHours(0, 0, 0, 0)
-
-  return Math.round((target.getTime() - today.getTime()) / 86400000)
 }
 
 function isOrderStatus(value: string): value is OrderStatus {

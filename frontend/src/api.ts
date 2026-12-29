@@ -84,8 +84,8 @@ export type BillingPlan = {
     amount: number
     amount_label: string
     days: number
-    saving_label: string
-  }
+    saving_label: string | null
+  } | null
 }
 
 export type SubscriptionStatus = 'free' | 'subscribed'
@@ -583,6 +583,8 @@ export type AdminCatalogueOffer = {
   amount_label: string
 }
 
+export type AdminSubscriptionPrice = { monthly: number; yearly: number | null }
+
 export type AdminAction = {
   id: string
   action: string
@@ -594,12 +596,14 @@ export type AdminAction = {
 export async function listAdminShops(q = ''): Promise<{
   shops: AdminShop[]
   catalogue: AdminCatalogueOffer
+  subscriptionPrice: AdminSubscriptionPrice | null
   actions: AdminAction[]
 }> {
   const query = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
   const data = await apiJson<{
     data: AdminShop[]
     catalogue?: AdminCatalogueOffer
+    subscription_price?: AdminSubscriptionPrice
     actions?: AdminAction[]
   }>(`/api/admin/shops${query}`)
 
@@ -615,6 +619,7 @@ export async function listAdminShops(q = ''): Promise<{
       amount: 1000,
       amount_label: '₦1,000.00',
     },
+    subscriptionPrice: data.subscription_price ?? null,
     actions: Array.isArray(data.actions) ? data.actions : [],
   }
 }
@@ -716,6 +721,17 @@ export async function updateAdminShopState(
       method: 'PUT',
       body: JSON.stringify({ state }),
     },
+  )
+
+  return data.data
+}
+
+export async function updateAdminSubscriptionPrice(
+  payload: AdminSubscriptionPrice,
+): Promise<AdminSubscriptionPrice> {
+  const data = await apiJson<{ data: AdminSubscriptionPrice }>(
+    '/api/admin/subscription-price',
+    { method: 'PUT', body: JSON.stringify(payload) },
   )
 
   return data.data
@@ -1644,16 +1660,27 @@ export async function getMeasurement(
   }
 }
 
+export type CapturedClient = { id: string; name: string; phone: string }
+
 export type SlipScanDraft = {
   name: string | null
   phone: string | null
   gender: 'male' | 'female' | null
   style: string | null
+  fabric: string | null
+  instructions: string | null
   note: string | null
   template_slug: string
   unit: MeasurementUnit
   measurements: Record<string, number>
-  matched_customer: { id: string; name: string; phone: string } | null
+  price: number | null
+  deposit: number | null
+  balance: number | null
+  delivery_date: string | null
+  /** Field keys the shop should check before saving. */
+  uncertain: string[]
+  matched_customer: CapturedClient | null
+  similar_customers: CapturedClient[]
 }
 
 export async function shrinkPhoto(
@@ -1684,20 +1711,15 @@ export async function shrinkPhoto(
   return new File([blob], 'photo.jpg', { type: 'image/jpeg' })
 }
 
-export async function scanSlipPhoto(file: File): Promise<SlipScanDraft> {
+async function postCapture<T>(path: string, body: FormData): Promise<T> {
   if (!browserOnline()) {
     throw new TypeError('offline')
   }
 
-  // Big enough for handwriting, small enough for a quick 4G upload.
-  const upload = await shrinkPhoto(file, 1600, 0.85).catch(() => file)
-  const body = new FormData()
-  body.append('image', upload)
-
   let response: Response
 
   try {
-    response = await fetch(apiUrl('/api/scan/slip'), {
+    response = await fetch(apiUrl(path), {
       method: 'POST',
       headers: authHeaders(),
       body,
@@ -1721,13 +1743,37 @@ export async function scanSlipPhoto(file: File): Promise<SlipScanDraft> {
     throw await toApiError(response)
   }
 
-  const data = (await parseJson(response)) as { data?: SlipScanDraft }
+  const data = (await parseJson(response)) as { data?: T }
 
   if (!data.data || typeof data.data !== 'object') {
     throw new Error('bad response')
   }
 
   return data.data
+}
+
+export async function scanSlipPhoto(file: File): Promise<SlipScanDraft> {
+  // Big enough for handwriting, small enough for a quick 4G upload.
+  const upload = await shrinkPhoto(file, 1600, 0.85).catch(() => file)
+  const body = new FormData()
+  body.append('image', upload)
+
+  return postCapture<SlipScanDraft>('/api/scan/slip', body)
+}
+
+export async function scanText(text: string): Promise<SlipScanDraft> {
+  const body = new FormData()
+  body.append('text', text)
+
+  return postCapture<SlipScanDraft>('/api/scan/text', body)
+}
+
+export async function transcribeVoice(audio: File): Promise<string> {
+  const body = new FormData()
+  body.append('audio', audio)
+
+  return (await postCapture<{ transcript: string }>('/api/scan/voice', body))
+    .transcript
 }
 
 export async function createMeasurement(

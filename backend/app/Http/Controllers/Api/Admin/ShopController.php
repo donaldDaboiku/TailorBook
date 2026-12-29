@@ -18,6 +18,7 @@ use App\Services\PaystackBilling;
 use App\Services\Referrals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ShopController extends Controller
 {
@@ -86,6 +87,7 @@ class ShopController extends Controller
         return response()->json([
             'data' => $shops,
             'catalogue' => $this->catalogueOffer(),
+            'subscription_price' => $this->subscriptionPrice(),
             'actions' => AdminAction::query()
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
@@ -179,6 +181,53 @@ class ShopController extends Controller
             'message' => 'Catalogue allowance updated.',
             'data' => $this->shopPayload($user->fresh()->load('business')),
         ]);
+    }
+
+    public function updateSubscriptionPrice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'monthly' => ['required', 'integer', 'min:100', 'max:1000000'],
+            'yearly' => ['nullable', 'integer', 'min:100', 'max:12000000'],
+        ]);
+
+        $before = $this->subscriptionPrice();
+
+        DB::transaction(function () use ($request, $data, $before): void {
+            foreach (['plan_amount' => $data['monthly'], 'yearly_amount' => $data['yearly'] ?? 0] as $key => $naira) {
+                Setting::query()->updateOrCreate(['key' => $key], ['value' => (string) ((int) $naira * 100)]);
+            }
+
+            $after = $this->subscriptionPrice();
+            AdminAction::query()->create([
+                'user_id' => $request->user()?->id,
+                'action' => 'subscription_price',
+                'reason' => sprintf(
+                    'Monthly ₦%s to ₦%s, yearly %s to %s',
+                    number_format($before['monthly']),
+                    number_format($after['monthly']),
+                    $before['yearly'] === null ? 'off' : '₦'.number_format($before['yearly']),
+                    $after['yearly'] === null ? 'off' : '₦'.number_format($after['yearly']),
+                ),
+            ]);
+        });
+
+        return response()->json([
+            'message' => 'Subscription price updated.',
+            'data' => $this->subscriptionPrice(),
+        ]);
+    }
+
+    /**
+     * @return array{monthly: int, yearly: int|null}
+     */
+    private function subscriptionPrice(): array
+    {
+        $plan = app(PaystackBilling::class)->plan();
+
+        return [
+            'monthly' => intdiv($plan['amount'], 100),
+            'yearly' => $plan['yearly'] === null ? null : intdiv($plan['yearly']['amount'], 100),
+        ];
     }
 
     public function updateCataloguePrice(Request $request): JsonResponse

@@ -12,7 +12,7 @@ class EmailTemplateRenderer
     public function variablesFor(User $user): array
     {
         $trialDays = (int) config('services.paystack.trial_days', 7);
-        $planAmount = (int) config('services.paystack.plan_amount', 500000);
+        $plan = app(PaystackBilling::class)->plan();
         $until = $user->subscribed_until;
         $trialStart = $until?->copy()->subDays($trialDays);
 
@@ -25,8 +25,8 @@ class EmailTemplateRenderer
             'email' => (string) $user->email,
             'trial_start_date' => $trialStart?->toDateString() ?? '',
             'trial_end_date' => $until?->toDateString() ?? '',
-            'subscription_plan' => (string) config('services.paystack.plan_label', 'Monthly shop plan'),
-            'subscription_amount' => '₦'.number_format($planAmount / 100, 2),
+            'subscription_plan' => $plan['label'],
+            'subscription_amount' => $plan['amount_label'],
             'renewal_date' => $until?->toDateString() ?? '',
             'app_url' => $this->appUrl(),
             'support_email' => (string) config('services.support.email'),

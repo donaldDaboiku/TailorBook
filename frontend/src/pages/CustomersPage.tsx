@@ -6,12 +6,12 @@ import { PendingMark } from '../SyncBanner'
 export default function CustomersPage({
   onOpen,
   onCreate,
-  onScan,
+  onCapture,
   readOnly = false,
 }: {
   onOpen: (id: string) => void
   onCreate: () => void
-  onScan?: () => void
+  onCapture?: () => void
   readOnly?: boolean
 }) {
   const { t } = useI18n()
@@ -56,9 +56,9 @@ export default function CustomersPage({
           <h1>{t('customers.title')}</h1>
           {!readOnly && (
             <div className="row-between">
-              {onScan && (
-                <button type="button" className="secondary compact" onClick={onScan}>
-                  Scan slip
+              {onCapture && (
+                <button type="button" className="secondary compact" onClick={onCapture}>
+                  Smart capture
                 </button>
               )}
               <button type="button" className="primary compact" onClick={onCreate}>

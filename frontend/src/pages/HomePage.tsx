@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchHome, fetchWhatsAppTemplates, firstError, type HomeDashboard, type ShopJob, type User, type WhatsAppTemplateKey } from '../api'
+import { fetchBillingPlan, fetchHome, fetchWhatsAppTemplates, firstError, type BillingPlan, type HomeDashboard, type ShopJob, type User, type WhatsAppTemplateKey } from '../api'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
 
@@ -60,6 +60,7 @@ export default function HomePage({
   const { user, appName } = useAuth()
   const { t } = useI18n()
   const [home, setHome] = useState<HomeDashboard | null>(null)
+  const [plan, setPlan] = useState<BillingPlan | null>(null)
   const [error, setError] = useState('')
   const [opening, setOpening] = useState('')
   const initial = (user?.name ?? 'S').trim().charAt(0).toUpperCase()
@@ -83,6 +84,26 @@ export default function HomePage({
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (user?.subscription_access !== 'trial') {
+      return
+    }
+
+    let cancelled = false
+
+    fetchBillingPlan()
+      .then((next) => {
+        if (!cancelled) {
+          setPlan(next)
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [user?.subscription_access])
 
   async function openMessage(job: ShopJob, key: WhatsAppTemplateKey) {
     if (demoMode) {
@@ -134,6 +155,15 @@ export default function HomePage({
       </header>
 
       {notice && <p className="status">{notice}</p>}
+
+      {user?.subscription_access === 'trial' && plan && (
+        <p className="status">
+          After your free trial: {plan.amount_label} for {plan.days} days.
+          {plan.yearly
+            ? ` Or ${plan.yearly.amount_label} for ${plan.yearly.days} days.`
+            : ''}
+        </p>
+      )}
 
       <section className="balance-card">
         <p className="balance-label">{t('home.outstanding')}</p>

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\PaystackBilling;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -277,5 +279,50 @@ class AdminShopTest extends TestCase
         $this->postJson('/api/billing/checkout', ['period' => 'yearly'])
             ->assertUnprocessable()
             ->assertJsonPath('message', 'The yearly plan is not available right now.');
+    }
+
+    public function test_price_change_applies_when_a_seven_day_trial_ends(): void
+    {
+        config([
+            'services.paystack.secret_key' => 'sk_test_x',
+            'services.paystack.public_key' => 'pk_test_x',
+            'services.paystack.plan_amount' => 500000,
+        ]);
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://checkout.paystack.com/trial'],
+            ]),
+        ]);
+
+        $admin = User::factory()->admin()->create();
+        $tailor = User::factory()->create([
+            'subscription_status' => SubscriptionStatus::Free,
+            'subscribed_until' => now()->subDay()->toDateString(),
+        ]);
+        Business::factory()->create(['user_id' => $tailor->id]);
+
+        Sanctum::actingAs($admin);
+        $this->putJson('/api/admin/subscription-price', [
+            'monthly' => 6500,
+            'yearly' => 70000,
+        ])->assertOk();
+
+        Sanctum::actingAs($tailor);
+        $this->assertSame('expired', $tailor->fresh()->subscriptionAccessStatus());
+
+        $this->getJson('/api/billing/plan')
+            ->assertOk()
+            ->assertJsonPath('data.amount', 650000)
+            ->assertJsonPath('data.amount_label', '₦6,500.00');
+
+        $this->postJson('/api/billing/checkout')
+            ->assertOk();
+
+        $this->assertDatabaseHas('subscription_payments', [
+            'user_id' => $tailor->id,
+            'amount' => 650000,
+            'status' => 'pending',
+        ]);
     }
 }

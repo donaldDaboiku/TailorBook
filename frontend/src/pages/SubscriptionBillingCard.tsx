@@ -86,8 +86,9 @@ export default function SubscriptionBillingCard({
       )}
       {access === 'expired' && (
         <p className="status">
-          Your paid plan ended{until ? ` on ${until}` : ''}. Renew to keep
-          using the shop.
+          {user?.subscription_status === 'free'
+            ? `Your free trial ended${until ? ` on ${until}` : ''}. Subscribe to keep using the shop.`
+            : `Your paid plan ended${until ? ` on ${until}` : ''}. Renew to keep using the shop.`}
         </p>
       )}
 

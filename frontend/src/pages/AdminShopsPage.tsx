@@ -598,8 +598,8 @@ export default function AdminShopsPage() {
           </label>
           <p className="status" role="status">
             {priceSaved ? 'Price saved. ' : ''}
-            Used for the next payment each shop makes. Days already paid for do
-            not change.
+            Used for the next payment, including a shop whose 7-day trial has
+            ended. Days already paid for do not change.
           </p>
           <button type="submit" className="secondary" disabled={busy || loading}>
             {busy ? 'Saving…' : 'Save subscription price'}

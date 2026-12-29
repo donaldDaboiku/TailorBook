@@ -575,8 +575,8 @@ export default function SmartCapturePage({
             Fill the form by hand
           </button>
           <p className="status">
-            What you capture is sent to an AI service to be read. TailorMate
-            does not keep the photo or recording.
+            The photo, writing, note or recording is sent to an AI service so it
+            can fill the form. TailorMate does not keep the photo or recording.
           </p>
         </div>
       )}

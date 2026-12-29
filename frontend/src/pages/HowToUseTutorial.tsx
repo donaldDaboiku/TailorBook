@@ -19,6 +19,10 @@ const STEPS = [
     body: 'Open a customer → Take. Pick Female, Male, or Child, enter sizes, then save. Duplicate an old set when the same person returns.',
   },
   {
+    title: 'Smart capture',
+    body: 'On Clients, tap Smart capture. Photo a slip, write, type, or speak. Check every field, then confirm. Reading needs internet. Nothing is saved until you confirm.',
+  },
+  {
     title: 'Jobs and payments',
     body: 'Add a job with the agreed amount. Record each payment. Outstanding is always agreed minus paid — check Money on the customer.',
   },

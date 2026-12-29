@@ -208,12 +208,12 @@ class ShopNotices
     }
 
     /**
-     * Email every active registered shop about the Scan slip feature (once).
+     * Email every active registered shop about Smart capture (once).
      */
     public function announceScanSlip(): int
     {
         $sent = 0;
-        $campaignDay = '2026-11-28';
+        $campaignDay = '2026-12-29';
         $app = $this->appUrl();
 
         User::query()
@@ -225,31 +225,33 @@ class ShopNotices
             ->each(function (User $user) use (&$sent, $campaignDay, $app): void {
                 $shop = $this->shopName($user);
                 $body = "Hi {$user->name},\n\n"
-                    ."Good news for {$shop}: TailorMate can now read a handwritten measurement slip from a photo.\n\n"
+                    ."Good news for {$shop}: TailorMate can now fill a client form from a photo, handwriting, a typed note, or your voice.\n\n"
                     ."What it does\n"
-                    ."- Reads name, mobile number, style, note, and measurements\n"
-                    ."- Lets you check and correct the fields\n"
-                    ."- Saves the client and a new measurement set (it does not create a job)\n\n"
+                    ."- Reads the name, mobile number, style, fabric, instructions, measurements, price, deposit, and delivery date when they are there\n"
+                    ."- Lets you check and correct every field\n"
+                    ."- Saves only after you confirm. It can add the client, a measurement set, and an order with a deposit\n\n"
                     ."How to use it\n"
                     ."1. Open TailorMate on your phone and sign in.\n"
                     ."2. Tap Clients.\n"
-                    ."3. Tap Scan slip.\n"
-                    ."4. Take a clear photo of the slip (or choose one from your gallery).\n"
-                    ."5. Tap Read slip and wait while it reads the page (you need internet for this step).\n"
-                    ."6. Check the name, phone, and measurements. Fix anything that looks wrong.\n"
-                    ."7. Tap Save client & measurements.\n\n"
-                    ."Tips for a clear photo\n"
-                    ."- Bright light, flat paper, no blur\n"
-                    ."- Keep the whole slip in the frame\n"
-                    ."- Always review before you save — handwriting can be misread\n\n"
+                    ."3. Tap Smart capture.\n"
+                    ."4. Choose Photo, Write, Type, or Voice.\n"
+                    ."5. Tap Read and fill the form. You need internet for this step.\n"
+                    ."6. Check the fields. Anything marked Check this needs a close look.\n"
+                    ."7. If a similar client is shown, choose that client or New client.\n"
+                    ."8. Tap Confirm and save.\n\n"
+                    ."Tips\n"
+                    ."- For a photo: bright light, flat paper, the whole slip in the frame\n"
+                    ."- For a voice note: say each measurement with its number, and correct the words before the form is filled\n"
+                    ."- The photo, writing, note, or recording is sent to an AI service to be read. TailorMate does not keep the photo or recording\n"
+                    ."- If reading is unavailable, tap Fill the form by hand\n\n"
                     ."Open the app: {$app}\n\n"
                     ."TailorMate by GITSYSTEM";
 
                 $sent += $this->once(
                     $user,
-                    'feature_scan_slip',
+                    'feature_smart_capture',
                     $campaignDay,
-                    'New on TailorMate: Scan a measurement slip',
+                    'New on TailorMate: Smart capture',
                     $body,
                 );
             });

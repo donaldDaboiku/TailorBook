@@ -380,8 +380,8 @@ export default function MorePage({
       {section === 'tutorial' && <section className="card muted-card">
         <h2 className="section-title">How to use</h2>
         <p className="status">
-          Short walkthrough of customers, measurements, jobs, payments, and
-          WhatsApp.
+          Short walkthrough of customers, measurements, Smart capture, jobs,
+          payments, and WhatsApp.
         </p>
         <button type="button" className="secondary" onClick={onShowTutorial}>
           Open tutorial

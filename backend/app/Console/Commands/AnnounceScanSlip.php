@@ -11,7 +11,7 @@ class AnnounceScanSlip extends Command
 {
     protected $signature = 'shops:announce-scan {--dry-run : Count shops without sending mail}';
 
-    protected $description = 'Email registered shops about Scan slip (OCR), once per shop';
+    protected $description = 'Email registered shops about Smart capture, once per shop';
 
     public function handle(ShopNotices $notices): int
     {
@@ -22,13 +22,13 @@ class AnnounceScanSlip extends Command
                 ->where('is_demo_account', false)
                 ->count();
 
-            $this->info("Would email {$count} registered shop(s). No messages sent.");
+            $this->info("Would email {$count} registered shop(s) about Smart capture. No messages sent.");
 
             return self::SUCCESS;
         }
 
         $sent = $notices->announceScanSlip();
-        $this->info("Sent {$sent} Scan slip announcement(s).");
+        $this->info("Sent {$sent} Smart capture announcement(s).");
 
         return self::SUCCESS;
     }

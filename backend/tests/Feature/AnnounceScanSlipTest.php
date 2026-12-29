@@ -47,9 +47,10 @@ class AnnounceScanSlipTest extends TestCase
         Mail::assertSent(ShopNoticeMail::class, 1);
         Mail::assertSent(ShopNoticeMail::class, function (ShopNoticeMail $mail) {
             return $mail->hasTo('active@example.com')
-                && str_contains($mail->subjectLine, 'Scan a measurement slip')
-                && str_contains($mail->bodyText, 'Tap Scan slip')
-                && str_contains($mail->bodyText, 'Save client & measurements');
+                && str_contains($mail->subjectLine, 'Smart capture')
+                && str_contains($mail->bodyText, 'Tap Smart capture')
+                && str_contains($mail->bodyText, 'Confirm and save')
+                && str_contains($mail->bodyText, 'AI service');
         });
     }
 
